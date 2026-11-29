@@ -107,7 +107,7 @@ Crucially, restricting $B(M_1)$ to $V_{\text{primary}}$ prevents false ambiguity
 \State $\text{trace} \gets \emptyset$
 \While{\textbf{not} $\text{engine.is\_solved()}$}
     \State $\text{progressed} \gets \text{False}$
-    \ForAll{$\text{cell\_id} \in \text{engine.get\_public\_state()[\texttt{"unresolved\_cells"}]}$} \Comment{Row-major order}
+    \ForAll{$\text{cell\_id} \in \text{engine.get\_unresolved\_cells}()$} \Comment{Row-major order}
         \State $v \gets \text{entailment.check\_cell}(KB, \text{cell\_id})$
         \If{$v = \texttt{INCONSISTENT}$}
             \State \textbf{return} $\text{trace}$ with terminal state \texttt{INCONSISTENT}
