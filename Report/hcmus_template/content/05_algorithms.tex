@@ -1,0 +1,152 @@
+\section{Algorithms}
+
+\subsection{DPLL SAT Solver}
+
+Our SAT solver (\texttt{solver/dpll.py}) implements the recursive \textbf{Davis--Putnam--Logemann--Loveland (DPLL)} algorithm~\cite{dpll1962, biere2009} over DIMACS CNF formulas with assumption literal support (so entailment queries $KB_t \land \neg C_i$ do not mutate the base clause list).
+
+\begin{algorithm}[H]
+\caption{DPLL SAT Solver with Unit Propagation and Deterministic Branching}
+\label{alg:dpll}
+\begin{algorithmic}[1]
+\Function{DPLL}{$\Phi$, $\alpha$, $n$}
+    \State Check wall-clock timeout; raise \texttt{TimeoutError} if exceeded
+    \State $(\Phi, \alpha, \text{conflict}) \gets$ \textproc{UnitPropagate}$(\Phi, \alpha)$
+    \If{$\text{conflict}$}
+        \State \Return $(\text{False}, \text{None})$
+    \EndIf
+    \If{\texttt{use\_pure\_literal} and $\Phi \neq \emptyset$}
+        \State $(\Phi, \alpha) \gets$ \textproc{PureLiteralElimination}$(\Phi, \alpha)$
+    \EndIf
+    \If{$\emptyset \in \Phi$}
+        \State \texttt{stats.conflicts++}
+        \State \Return $(\text{False}, \text{None})$
+    \EndIf
+    \If{all clauses in $\Phi$ are satisfied by $\alpha$}
+        \State \Return $(\text{True}, \alpha)$
+    \EndIf
+    \State $v \gets$ \textproc{ChooseVariable}$(\Phi, \alpha, n)$ \Comment{MOM or Smallest index}
+    \State \texttt{stats.decisions++}
+    \State $\Phi^+ \gets$ \textproc{Simplify}$(\Phi, +v)$
+    \State $(\text{sat}, M) \gets$ \textproc{DPLL}$(\Phi^+, \alpha \cup \{v \mapsto \text{True}\}, n)$
+    \If{$\text{sat}$}
+        \State \Return $(\text{True}, M)$
+    \EndIf
+    \State \texttt{stats.backtracks++}
+    \State $\Phi^- \gets$ \textproc{Simplify}$(\Phi, -v)$
+    \State \Return \textproc{DPLL}$(\Phi^-, \alpha \cup \{v \mapsto \text{False}\}, n)$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+Key design details of \texttt{DPLL}:
+\begin{itemize}[leftmargin=1.5em, itemsep=2pt]
+    \item \textbf{Preprocessing (\texttt{\_prepare\_clauses}):} Deduplicates literals within each clause, removes tautological clauses containing both $+v$ and $-v$, and appends assumption literals as unit clauses without mutating caller data.
+    \item \textbf{Unit Propagation:} Repeatedly scans for unit clauses $[l]$, assigns $|l|$ to $(l > 0)$, increments \texttt{propagations}, and simplifies $\Phi$ by dropping satisfied clauses and removing $-l$ from remaining clauses until fixpoint or conflict ($\emptyset \in \Phi$).
+    \item \textbf{Deterministic Variable Selection:} Supports two deterministic heuristics:
+    \begin{enumerate}[leftmargin=1.2em, itemsep=1pt]
+        \item \textbf{MOM (Default):} Computes the minimum remaining clause length $L_{\min}$ and selects the unassigned variable $v$ maximizing the Maximum Occurrences in clauses of Minimum Size score:
+        \begin{equation}
+            \operatorname{MOM}(v) = \big(f^+(v) + f^-(v)\big) \cdot 2^2 + f^+(v) \cdot f^-(v),
+        \end{equation}
+        where $f^+(v)$ and $f^-(v)$ are the counts of $+v$ and $-v$ in clauses of length $L_{\min}$, breaking ties deterministically by smallest variable index.
+        \item \textbf{Smallest:} Picks the smallest unassigned integer $v \in \{1, \dots, n\}$.
+    \end{enumerate}
+    \item \textbf{Model Completion:} On \texttt{SAT}, any remaining don't-care variables are deterministically assigned \texttt{False} to return a complete assignment over $\{1, \dots, n\}$.
+\end{itemize}
+
+\subsection{Entailment Classification (Model vs. Logical Consequence)}
+
+A single satisfying model of $KB_t$ is \emph{not} sufficient to prove a verdict, because other models may assign the opposite status to character $i$. A verdict is logically forced if and only if it holds in \emph{every} model of $KB_t$. By refutation completeness~\cite{russell2020}:
+\begin{align}
+    KB_t \models C_i      &\iff KB_t \land \neg C_i \text{ is UNSAT}, \\
+    KB_t \models \neg C_i &\iff KB_t \land C_i \text{ is UNSAT}.
+\end{align}
+\texttt{EntailmentChecker.check()} (\texttt{agent/entailment.py}) performs two DPLL queries with assumption literals $[-v]$ and $[+v]$, classifying character $i$ according to Table~\ref{tab:entailment}.
+
+\begin{table}[H]
+    \centering
+    \caption{Entailment classification matrix from two DPLL refutation queries.}
+    \label{tab:entailment}
+    \renewcommand{\arraystretch}{1.2}
+    \footnotesize
+    \begin{tabular}{@{}cccl@{}}
+        \toprule
+        $KB_t \land \neg C_i$ & $KB_t \land C_i$ & \textbf{Returned Verdict} & \textbf{Logical Interpretation} \\
+        \midrule
+        UNSAT & SAT   & \texttt{CRIMINAL}     & $C_i$ is True in all models ($KB_t \models C_i$). \\
+        SAT   & UNSAT & \texttt{INNOCENT}     & $C_i$ is False in all models ($KB_t \models \neg C_i$). \\
+        SAT   & SAT   & \texttt{UNKNOWN}      & Both statuses are consistent; \textbf{never guess}. \\
+        UNSAT & UNSAT & \texttt{INCONSISTENT} & $KB_t$ itself has no models (contradiction). \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Full Clue Set Uniqueness Checking}
+
+A valid Griductive puzzle must admit exactly one complete Criminal/Innocent assignment across its full clue set. \texttt{LogicAgent.check\_uniqueness()} verifies this via a \textbf{blocking-clause} procedure:
+\begin{enumerate}[leftmargin=1.5em, itemsep=1pt]
+    \item Encode every clue in the puzzle into a full CNF formula $\Phi$ over $V_{\text{primary}} \cup V_{\text{aux}}$.
+    \item Run \texttt{DPLL.solve($\Phi$)}. If \texttt{UNSAT}, return \texttt{False} (inconsistent puzzle).
+    \item Otherwise, let $M_1$ be the returned model. Construct a blocking clause over \textbf{primary variables only}:
+    \begin{equation}
+        B(M_1) = \bigvee_{v \in V_{\text{primary}}} \Big( \text{if } M_1(v) = \text{True then } \neg v \text{ else } +v \Big).
+    \end{equation}
+    \item Run \texttt{DPLL.solve($\Phi \land B(M_1)$)}. If \texttt{UNSAT}, no second primary assignment exists and the puzzle has a \textbf{unique} solution (\texttt{True}); if \texttt{SAT}, the puzzle is ambiguous (\texttt{False}).
+\end{enumerate}
+Crucially, restricting $B(M_1)$ to $V_{\text{primary}}$ prevents false ambiguity reports when auxiliary variables (such as selector variables in \texttt{COMPARE}) could take multiple valid values for the same character assignment.
+
+\subsection{No-Guess Deduction Loop and Hint Engine}
+
+\texttt{LogicAgent.solve()} (\texttt{agent/logic\_agent.py}) executes the progressive deduction loop shown in Algorithm~\ref{alg:deduction}. At each iteration, it scans unresolved cells in deterministic row-major order (\texttt{A1, B1, \dots}) and stops at the first logically forced character. It submits the verdict to \texttt{GameEngine}, incorporates the newly revealed clue and proven unit literal into $KB_t$, and logs a \texttt{TraceStep} recording step number, active clue IDs, SAT queries executed, verdict, and newly revealed clue. If a full scan yields no forced cell, the agent halts cleanly with terminal state \texttt{UNKNOWN} (deadlock) without guessing.
+
+\begin{algorithm}[H]
+\caption{Autonomous No-Guess Deduction Loop (\texttt{LogicAgent.solve})}
+\label{alg:deduction}
+\begin{algorithmic}[1]
+\State $KB \gets \text{engine.build\_public\_kb()}$ \Comment{Only initially revealed clues \& verdicts}
+\State $\text{trace} \gets \emptyset$
+\While{\textbf{not} $\text{engine.is\_solved()}$}
+    \State $\text{progressed} \gets \text{False}$
+    \ForAll{$\text{cell\_id} \in \text{engine.get\_public\_state()[\texttt{"unresolved\_cells"}]}$} \Comment{Row-major order}
+        \State $v \gets \text{entailment.check\_cell}(KB, \text{cell\_id})$
+        \If{$v = \texttt{INCONSISTENT}$}
+            \State \textbf{return} $\text{trace}$ with terminal state \texttt{INCONSISTENT}
+        \EndIf
+        \If{$v \in \{\texttt{CRIMINAL}, \texttt{INNOCENT}\}$}
+            \State $\text{res} \gets \text{engine.submit\_verdict}(\text{cell\_id}, v)$ \Comment{Must return \texttt{ACCEPTED}}
+            \State $c_{\text{new}} \gets \text{engine.reveal\_card}(\text{cell\_id})$
+            \State $KB.\text{add\_clue}(c_{\text{new}})$; \quad $KB.\text{add\_verdict}(\text{cell\_id}, v == \texttt{CRIMINAL})$
+            \State Append step record to $\text{trace}$
+            \State $\text{progressed} \gets \text{True}$; \quad \textbf{break}
+        \EndIf
+    \EndFor
+    \If{\textbf{not} $\text{progressed}$}
+        \State \textbf{return} $\text{trace}$ with terminal state \texttt{UNKNOWN} \Comment{No guessing!}
+    \EndIf
+\EndWhile
+\State \textbf{return} $\text{trace}$ with terminal state \texttt{SOLVED}
+\end{algorithmic}
+\end{algorithm}
+
+Similarly, \texttt{HintProvider.get\_hint()} (\texttt{agent/hint.py}) scans unresolved cells in row-major order using only the public $KB_t$, returning the first forced character along with a relevant active clue whose referenced region contains that character. Table~\ref{tab:trace_example} shows the actual deduction trace produced by our agent on \texttt{3x3/puzzle\_01.json}.
+
+\begin{table}[H]
+    \centering
+    \caption{Actual deduction trace on \texttt{3x3/puzzle\_01.json} (initially revealed: \texttt{A1} = Criminal, \texttt{C3} = Innocent). Total: 7 steps, 20 SAT queries, 0 decisions, 0 backtracks.}
+    \label{tab:trace_example}
+    \renewcommand{\arraystretch}{1.15}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}cllllcX@{}}
+        \toprule
+        \textbf{Step} & \textbf{Cell} & \textbf{Character} & \textbf{Verdict} & \textbf{Active Clues} & \textbf{SAT} & \textbf{Newly Revealed Clue} \\
+        \midrule
+        1 & \texttt{B1} & Bob   & \texttt{INNOCENT} & A1, C3                     & 2 & Bob and Franz have the same status. \\
+        2 & \texttt{C1} & Clara & \texttt{INNOCENT} & A1, B1, C3                 & 2 & At most 0 criminals in column C. \\
+        3 & \texttt{C2} & Franz & \texttt{INNOCENT} & A1, B1, C1, C3             & 6 & Exactly 1 criminal in column B. \\
+        4 & \texttt{B2} & Eliza & \texttt{INNOCENT} & A1, B1, C1, C2, C3         & 4 & Exactly 1 criminal in row 2. \\
+        5 & \texttt{A2} & David & \texttt{CRIMINAL} & A1, B1, C1, B2, C2, C3     & 2 & Grace in A3 is Innocent. \\
+        6 & \texttt{A3} & Grace & \texttt{INNOCENT} & A1, B1, C1, A2, B2, C2, C3 & 2 & Exactly 1 criminal in row 3. \\
+        7 & \texttt{B3} & Henry & \texttt{CRIMINAL} & A1, B1, C1, A2, B2, C2, A3, C3 & 2 & At least 1 criminal in column B. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}

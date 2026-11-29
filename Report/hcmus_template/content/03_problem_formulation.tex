@@ -1,0 +1,75 @@
+\section{Problem Formulation}
+
+\subsection{Propositional Variables}
+
+A Griductive puzzle is defined on an $N \times N$ grid ($N \in \{3, 4, 5\}$) with columns lettered $\text{A}, \text{B}, \dots$ from left to right and rows numbered $1, 2, \dots, N$ from top to bottom. For every character $i \in \{1, \dots, N^2\}$, we introduce one \textbf{primary Boolean variable}:
+\begin{equation}
+    C_i = \begin{cases}
+        \text{True},  & \text{if character } i \text{ is a \texttt{CRIMINAL}}, \\
+        \text{False}, & \text{if character } i \text{ is an \texttt{INNOCENT}}.
+    \end{cases}
+\end{equation}
+
+In our implementation (\texttt{logic/variable\_map.py}), \texttt{VariableMap.register\_all()} sorts all characters deterministically by canonical cell identifier (e.g., \texttt{A1}, \texttt{A2}, \dots) and assigns consecutive positive integers $1, 2, \dots, N^2$. In DIMACS CNF notation, $+i$ represents the positive literal $C_i$ and $-i$ represents $\neg C_i$.
+
+Whenever an advanced clue encoding requires helper variables (specifically \texttt{PARITY} and \texttt{COMPARE}), \texttt{CNFEncoder} allocates \textbf{auxiliary variables} strictly starting at $N^2 + 1$ via \texttt{\_new\_aux\_var()}. This guarantees complete separation between primary variables $V_{\text{primary}} = \{1, \dots, N^2\}$ and auxiliary variables $V_{\text{aux}} = \{N^2+1, \dots, N^2+m\}$.
+
+\subsection{Regions and Clue Semantics}
+
+A \textbf{region} $R \subseteq \{1, \dots, N^2\}$ resolves deterministically to a set of distinct cells via \texttt{Grid.get\_region()}. Our implementation supports all required region types:
+\begin{itemize}[leftmargin=1.5em, itemsep=1pt]
+    \item \texttt{row}: all cells sharing a given 1-based row number;
+    \item \texttt{column}: all cells sharing a given column letter;
+    \item \texttt{neighbors}: the orthogonal and diagonal neighbors (up to 8 cells) of a center cell, excluding the center cell itself;
+    \item \texttt{cells}: an explicit list of distinct cell identifiers (plus \texttt{all} for the full grid).
+\end{itemize}
+
+Every revealed clue is guaranteed to be \textbf{true} regardless of whether its owner is a Criminal or Innocent. Table~\ref{tab:clue_semantics} summarizes the formal semantics of all six required core templates and our \textbf{two distinct extensions} (\texttt{PARITY} and \texttt{COMPARE}). Here, we identify $\text{True} \equiv 1$ and $\text{False} \equiv 0$ inside summations.
+
+\begin{table}[H]
+    \centering
+    \caption{Supported clue templates: six core templates and two extensions.}
+    \label{tab:clue_semantics}
+    \renewcommand{\arraystretch}{1.2}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}llXl@{}}
+        \toprule
+        \textbf{Category} & \textbf{Clue Type} & \textbf{Meaning} & \textbf{Logical Semantics} \\
+        \midrule
+        Core & \texttt{FACT} & Character $i$ has a specified status. & $C_i$ or $\neg C_i$ \\
+        Core & \texttt{SAME} & Characters $i$ and $j$ share the same status. & $C_i \leftrightarrow C_j$ \\
+        Core & \texttt{DIFFERENT} & Characters $i$ and $j$ have opposite statuses. & $C_i \oplus C_j$ \\
+        Core & \texttt{EXACTLY} & Exactly $k$ criminals in region $R$ ($0 \le k \le |R|$). & $\sum_{i \in R} C_i = k$ \\
+        Core & \texttt{AT\_LEAST} & At least $k$ criminals in region $R$. & $\sum_{i \in R} C_i \ge k$ \\
+        Core & \texttt{AT\_MOST} & At most $k$ criminals in region $R$. & $\sum_{i \in R} C_i \le k$ \\
+        \midrule
+        Extension 1 & \texttt{PARITY} & Number of criminals in $R$ is odd ($p=1$) or even ($p=0$). & $\left(\sum_{i \in R} C_i\right) \bmod 2 = p$ \\
+        Extension 2 & \texttt{COMPARE} & Compares criminal counts between $R_A$ and $R_B$ for $\bowtie \in \{>, <, \ge, \le, =, \neq\}$. & $\sum_{i \in R_A} C_i \bowtie \sum_{j \in R_B} C_j$ \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+To independently verify puzzle validity and cross-check our CNF encoder without invoking the SAT solver, we implemented \texttt{SemanticEvaluator} (\texttt{logic/semantic\_evaluator.py}), which directly evaluates every one of the eight clue templates against any complete truth assignment $\alpha: \text{CellID} \to \{\text{True}, \text{False}\}$.
+
+\subsection{Knowledge Base ($KB_t$)}
+
+At deduction step $t$, let $\mathcal{R}_t$ denote the set of currently revealed clues and $\mathcal{P}_t$ denote the set of characters whose statuses have already been proven (including initially face-up cards). The public Knowledge Base $KB_t$ is defined monotonically as:
+\begin{equation}
+    KB_t = \left( \bigwedge_{c \in \mathcal{R}_t} \operatorname{CNF}(c) \right) \land \left( \bigwedge_{i \in \mathcal{P}_t} \ell_i \right),
+\end{equation}
+where $\ell_i = C_i$ if character $i$ is proven \texttt{CRIMINAL}, and $\ell_i = \neg C_i$ if proven \texttt{INNOCENT}. Hidden statuses and unrevealed clues are \textbf{never} inserted into $KB_t$. \texttt{KnowledgeBase.get\_stats()} dynamically reports total variables, auxiliary variables, total clauses, clue clauses, and verdict unit clauses.
+
+\subsection{Reveal Protocol and Firewall Architecture}
+
+Our system strictly enforces the separation between \texttt{GameEngine} and \texttt{LogicAgent} (Figure~\ref{fig:architecture}):
+\begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
+    \item \textbf{Public State Isolation:} \texttt{GameEngine.get\_public\_state()} returns \texttt{status=None} and \texttt{clue=None} for every unrevealed cell. \texttt{LogicAgent} and \texttt{HintProvider} only access this public state and \texttt{build\_public\_kb()}.
+    \item \textbf{Verdict Submission Protocol:} When a user or agent submits a verdict $v \in \{\texttt{CRIMINAL}, \texttt{INNOCENT}\}$ for an unresolved cell $i$, \texttt{GameEngine.submit\_verdict()} first verifies logical entailment against $KB_t$:
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+        \item If neither status is entailed ($KB_t \not\models C_i$ and $KB_t \not\models \neg C_i$), the engine rejects the verdict with \texttt{NOT\_PROVABLE} without revealing the card.
+        \item If the opposite status is entailed (or disagrees with ground truth), it rejects with \texttt{CONTRADICTED} without revealing the card.
+        \item If $KB_t$ itself is unsatisfiable, it reports \texttt{INCONSISTENT}.
+        \item Only when $v$ is logically entailed and matches ground truth does the engine return \texttt{ACCEPTED}, mark the card's status, flip it face-up, and reveal its clue to form $KB_{t+1}$.
+    \end{itemize}
+    \item \textbf{Interactive Web GUI:} Built with Flask~\cite{flask} (\texttt{gui/app.py}, \texttt{gui/controls.py}), the interface renders the $N\times N$ coordinate grid, character names, professions, face-up/face-down cards, and clue-region highlighting (\texttt{gui/clue\_highlight.py}), alongside \texttt{Load}, \texttt{Restart}, \texttt{Hint}, \texttt{Step}, and \texttt{Auto Solve} controls.
+\end{enumerate}

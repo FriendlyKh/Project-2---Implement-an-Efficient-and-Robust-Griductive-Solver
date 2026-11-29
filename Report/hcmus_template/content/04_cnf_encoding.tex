@@ -1,0 +1,93 @@
+\section{Automatic CNF Encoding and Derivations}
+
+No puzzle in our project contains hand-written CNF. Every active clue is automatically translated into DIMACS clauses by \texttt{CNFEncoder} (\texttt{logic/cnf\_encoder.py}). Below we derive the exact CNF formulations for binary clues, counting clues, and both extensions.
+
+\subsection{Binary Clue Derivations (\texttt{SAME} and \texttt{DIFFERENT})}
+
+\subsubsection{Derivation of \texttt{SAME}}
+A \texttt{SAME} clue states that two characters $i$ and $j$ have the same status, i.e., $C_i \leftrightarrow C_j$. Expanding the biconditional into implications and applying material implication $(P \to Q) \equiv (\neg P \lor Q)$:
+\begin{align}
+    C_i \leftrightarrow C_j
+    &\equiv (C_i \to C_j) \land (C_j \to C_i) \\
+    &\equiv (\neg C_i \lor C_j) \land (\neg C_j \lor C_i) \\
+    &\equiv (\neg C_i \lor C_j) \land (C_i \lor \neg C_j).
+\end{align}
+This produces $2$ binary clauses and $0$ auxiliary variables.
+
+\textbf{Concrete Example (\texttt{3x3/puzzle\_01.json}):} Bob's clue at \texttt{B1} states \textit{``Bob (\texttt{B1}) and Franz (\texttt{C2}) have the same status.''} Under \texttt{VariableMap}, \texttt{B1} maps to variable $4$ and \texttt{C2} maps to variable $8$. The encoder emits:
+\[
+    (\neg C_4 \lor C_8) \land (C_4 \lor \neg C_8) \quad \longleftrightarrow \quad \texttt{[[-4, 8], [4, -8]]}.
+\]
+
+\subsubsection{Derivation of \texttt{DIFFERENT}}
+A \texttt{DIFFERENT} clue asserts $C_i \oplus C_j$ (exclusive-OR), meaning $C_i$ and $C_j$ cannot both be False and cannot both be True:
+\begin{align}
+    C_i \oplus C_j
+    &\equiv (C_i \lor C_j) \land \neg(C_i \land C_j) \\
+    &\equiv (C_i \lor C_j) \land (\neg C_i \lor \neg C_j).
+\end{align}
+This yields $2$ binary clauses and $0$ auxiliary variables.
+
+\subsection{Counting Clue Derivations (\texttt{AT\_LEAST}, \texttt{AT\_MOST}, \texttt{EXACTLY})}
+
+Because Griductive regions on $3 \times 3$, $4 \times 4$, and $5 \times 5$ boards are small ($|R| \le 8$ for rows, columns, and 8-neighborhoods), we employ the \textbf{direct combinatorial cardinality encoding}, which introduces $0$ auxiliary variables. Let $R$ be a region of size $n = |R|$ with sorted primary variables $X = \{C_{i_1}, \dots, C_{i_n}\}$.
+
+\subsubsection{Derivation of \texttt{AT\_MOST}$(k, R)$}
+The constraint $\sum_{i \in R} C_i \le k$ holds if and only if \emph{no subset} of $k+1$ characters in $R$ are all Criminals. For every subset $S \subseteq R$ with $|S| = k+1$, we forbid $\bigwedge_{i \in S} C_i$. By De Morgan's Law:
+\begin{equation}
+    \sum_{i \in R} C_i \le k \iff \bigwedge_{\substack{S \subseteq R \\ |S| = k+1}} \neg \left( \bigwedge_{i \in S} C_i \right) \equiv \bigwedge_{\substack{S \subseteq R \\ |S| = k+1}} \left( \bigvee_{i \in S} \neg C_i \right).
+\end{equation}
+Boundary cases: if $k \ge n$, the constraint is a tautology (empty CNF \texttt{[]}); if $k < 0$, it is unsatisfiable (empty clause \texttt{[[]]}). The number of clauses generated is $\binom{n}{k+1}$.
+
+\subsubsection{Derivation of \texttt{AT\_LEAST}$(k, R)$}
+The constraint $\sum_{i \in R} C_i \ge k$ is equivalent to having at most $n - k$ Innocents in $R$. Thus, \emph{no subset} of $n - k + 1$ characters in $R$ may all be Innocent. For every subset $S \subseteq R$ with $|S| = n - k + 1$, we forbid $\bigwedge_{i \in S} \neg C_i$:
+\begin{equation}
+    \sum_{i \in R} C_i \ge k \iff \bigwedge_{\substack{S \subseteq R \\ |S| = n-k+1}} \neg \left( \bigwedge_{i \in S} \neg C_i \right) \equiv \bigwedge_{\substack{S \subseteq R \\ |S| = n-k+1}} \left( \bigvee_{i \in S} C_i \right).
+\end{equation}
+Boundary cases: if $k \le 0$, tautology (\texttt{[]}); if $k > n$, unsatisfiable (\texttt{[[]]}). This generates $\binom{n}{n-k+1}$ clauses.
+
+\subsubsection{Derivation of \texttt{EXACTLY}$(k, R)$}
+An exact count combines both bounds:
+\begin{equation}
+    \operatorname{CNF}\!\left(\sum_{i \in R} C_i = k\right) = \operatorname{CNF}\!\left(\sum_{i \in R} C_i \le k\right) \land \operatorname{CNF}\!\left(\sum_{i \in R} C_i \ge k\right),
+\end{equation}
+producing $\binom{n}{k+1} + \binom{n}{n-k+1}$ clauses and $0$ auxiliary variables. In particular, \texttt{EXACTLY(0, R)} emits $n$ negative unit clauses $\bigwedge_{i \in R} (\neg C_i)$.
+
+\textbf{Concrete Example (\texttt{3x3/puzzle\_01.json}):} Alice's initially revealed clue at \texttt{A1} states \textit{``Exactly 1 criminal in row 1''} ($R = \{\texttt{A1}, \texttt{B1}, \texttt{C1}\}$, variables $\{1, 4, 7\}$, $n=3, k=1$):
+\begin{itemize}[leftmargin=1.5em, itemsep=1pt]
+    \item \texttt{AT\_MOST}$(1, R)$ forbids every pair ($k+1 = 2$) of Criminals ($\binom{3}{2} = 3$ clauses):
+    \[
+        (\neg C_1 \lor \neg C_4) \land (\neg C_1 \lor \neg C_7) \land (\neg C_4 \lor \neg C_7).
+    \]
+    \item \texttt{AT\_LEAST}$(1, R)$ forbids all $n-k+1 = 3$ characters being Innocent ($\binom{3}{3} = 1$ clause):
+    \[
+        (C_1 \lor C_4 \lor C_7).
+    \]
+\end{itemize}
+In total, \texttt{EXACTLY(1, Row 1)} yields $4$ clauses and $0$ auxiliary variables.
+
+\subsection{Extension 1: \texttt{PARITY} via Tseitin XOR-Chain}
+
+A naive truth-table CNF encoding of $x_1 \oplus x_2 \oplus \dots \oplus x_n$ requires $2^{n-1}$ clauses. To keep the formula linear in $|R|$, \texttt{encode\_parity()} decomposes the $n$-ary XOR into a chain of binary XORs using $n-1$ fresh auxiliary variables $a_1, \dots, a_{n-1}$ via the Tseitin transformation~\cite{tseitin1983}:
+\begin{equation}
+    a_1 \leftrightarrow (x_1 \oplus x_2), \quad a_2 \leftrightarrow (a_1 \oplus x_3), \quad \dots, \quad a_{n-1} \leftrightarrow (a_{n-2} \oplus x_n).
+\end{equation}
+Each binary equivalence $a \leftrightarrow (u \oplus v)$ is expanded into exactly $4$ ternary clauses (forbidding the $4$ invalid truth assignments to $(a, u, v)$):
+\begin{equation}
+    (\neg a \lor u \lor v) \land (\neg a \lor \neg u \lor \neg v) \land (a \lor \neg u \lor v) \land (a \lor u \lor \neg v).
+\end{equation}
+Finally, a single unit clause enforces the target parity: $[a_{n-1}]$ for \texttt{odd}, or $[\neg a_{n-1}]$ for \texttt{even}. For a region of size $n \ge 1$, this uses $n-1$ auxiliary variables and $4(n-1)+1$ clauses.
+
+\textbf{Concrete Example (\texttt{3x3/puzzle\_02.json}):} Alex's clue at \texttt{A1} states \textit{``Odd number of criminals in row 1''} ($x_1 = C_1, x_2 = C_4, x_3 = C_7$). Introducing $a_1 = 10$ and $a_2 = 11$, the encoder emits $4(2) + 1 = 9$ clauses: $4$ clauses for $a_1 \leftrightarrow (C_1 \oplus C_4)$, $4$ clauses for $a_2 \leftrightarrow (a_1 \oplus C_7)$, and the unit clause $(a_2)$.
+
+\subsection{Extension 2: \texttt{COMPARE} via Count-Pair Selector Encoding}
+
+For a regional comparison $\sum_{i \in R_A} C_i \bowtie \sum_{j \in R_B} C_j$, let $n_A = |R_A|$ and $n_B = |R_B|$. The encoder enumerates all feasible count pairs
+\[
+    \mathcal{F} = \{(k_a, k_b) \in \{0,\dots,n_A\} \times \{0,\dots,n_B\} \mid k_a \bowtie k_b\}.
+\]
+For each feasible pair $p = (k_a, k_b) \in \mathcal{F}$, we allocate one fresh auxiliary selector variable $s_p$ and encode the implication:
+\begin{equation}
+    s_p \to \Big( \operatorname{CNF}(\texttt{EXACTLY}(k_a, R_A)) \land \operatorname{CNF}(\texttt{EXACTLY}(k_b, R_B)) \Big)
+\end{equation}
+by prepending $\neg s_p$ to every clause of the two \texttt{EXACTLY} formulas. Finally, we add one disjunction clause $\bigvee_{p \in \mathcal{F}} s_p$ ensuring that at least one feasible count pair holds. While exact and general for all six operators ($>, <, \ge, \le, =, \neq$), the number of auxiliary variables is $|\mathcal{F}| \le (n_A+1)(n_B+1)$, which we analyze quantitatively in Section~\ref{sec:experiments}.

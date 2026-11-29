@@ -1,0 +1,32 @@
+\section{Generative AI (LLM) Usage and Prompt Log}
+
+In accordance with Section 4.6 and Section 6 of the project specification, our team used Generative AI tools transparently as coding, debugging, and writing assistants while ensuring that all team members understand, verify, and own every algorithm and line of code. Table~\ref{tab:ai_log} summarizes how LLMs were used and lists representative prompts.
+
+\begin{table}[H]
+    \centering
+    \caption{Summary of Generative AI (LLM) usage and representative prompts.}
+    \label{tab:ai_log}
+    \renewcommand{\arraystretch}{1.22}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}llXX@{}}
+        \toprule
+        \textbf{Phase} & \textbf{Tool} & \textbf{Purpose \& Human Verification} & \textbf{Representative Prompt} \\
+        \midrule
+        Project Scaffolding & GitHub Copilot / ChatGPT &
+        Drafted modular directory layout, docstrings, and Flask boilerplate; manually reviewed and refined interface contracts. &
+        \textit{``Design a clean Python package structure separating GameEngine, CNFEncoder, DPLL, LogicAgent, and a Flask GUI with strict public-state isolation.''} \\
+        \midrule
+        CNF Extensions & ChatGPT / Gemini &
+        Checked Tseitin XOR-chain clause signs for \texttt{PARITY} and selector-variable logic for \texttt{COMPARE}; verified against \texttt{SemanticEvaluator} via unit tests. &
+        \textit{``Verify the 4-clause Tseitin CNF expansion of $a \leftrightarrow (u \oplus v)$ and suggest a clean way to encode count comparisons between two small regions.''} \\
+        \midrule
+        Debugging \& Tests & Gemini / Copilot &
+        Helped design edge-case unit tests (deadlock, inconsistent KB, uniqueness with auxiliary variables) and diagnose blocking-clause bug on auxiliary variables. &
+        \textit{``Why does check\_uniqueness report False on puzzles with COMPARE clues when the blocking clause includes auxiliary selector variables?''} \\
+        \midrule
+        Report Formatting & Gemini (Antigravity) &
+        Adapted the technical report into the HCMUS LaTeX template, formatted mathematical derivations, and generated vector TikZ/PGFPlots figures from our actual \texttt{runner.py} benchmark outputs. &
+        \textit{``Construct a cohesive LaTeX report strictly following the CSC14003 Project 2 PDF guidelines using the HCMUS template, our codebase, and benchmark metrics.''} \\
+        \bottomrule
+    \end{tabularx}
+\end{table}

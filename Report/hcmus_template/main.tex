@@ -1,0 +1,113 @@
+\documentclass[12pt]{article}
+
+\usepackage{hcmus-report-template}
+
+% Additional non-conflicting packages for math, tables, callouts, and vector figures
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{tcolorbox}
+\usepackage{tikz}
+\usepackage{pgfplots}
+
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, backgrounds, calc}
+\pgfplotsset{compat=1.16}
+
+% Color palette for figures and callouts
+\definecolor{PrimaryTeal}{HTML}{1B6B73}
+\definecolor{DarkNavy}{HTML}{1D3557}
+\definecolor{AccentCoral}{HTML}{D95D39}
+\definecolor{SoftBg}{HTML}{F4F7F8}
+\definecolor{BorderGray}{HTML}{CBD5E1}
+\definecolor{SuccessGreen}{HTML}{2A9D8F}
+\definecolor{WarnAmber}{HTML}{E9C46A}
+
+% Callout box environment
+\newtcolorbox{calloutbox}[2][PrimaryTeal]{
+    colback=SoftBg,
+    colframe=#1,
+    fonttitle=\bfseries,
+    title=#2,
+    boxrule=0.8pt,
+    arc=3pt,
+    left=8pt, right=8pt, top=6pt, bottom=6pt
+}
+
+% Disable indentation on new paragraphs
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.4em}
+
+% Line spacing 1.35 (balanced for academic report with tables & math)
+\renewcommand{\baselinestretch}{1.35}
+
+% Align document labels with English report content
+\renewcommand{\contentsname}{Table of Contents}
+\renewcommand{\listtablename}{List of Tables}
+\renewcommand{\listfigurename}{List of Figures}
+\renewcommand{\figurename}{Figure}
+\renewcommand{\tablename}{Table}
+\renewcommand{\refname}{References}
+
+% Define course name, report name, and report title
+\newcommand{\coursename}{CSC14003 --- Introduction to Artificial Intelligence}
+\newcommand{\reportname}{Griductive Solver: Propositional Logic, CNF Encoding, and DPLL SAT Solver}
+\newcommand{\reporttitle}{Project 2 Report}
+
+\newcommand{\studentname}{%
+    Nguyen Dinh Ngoc Khoa (25122075)\\
+    Le Quang Minh (25122052)\\
+    Bui Quang Minh ([Add Later])\\
+    Pham Minh Nhat ([Add Later])%
+}
+\newcommand{\teachername}{[Instructor Name]}
+
+% Header
+\lhead{\reporttitle}
+\rhead{%
+    University of Science, VNU-HCM\\
+    \coursename%
+}
+
+% Footer
+\newcommand{\leftfooter}{Faculty of Information Technology --- CSC14003}
+\lfoot{\leftfooter}
+\fancyfoot[R]{Page \thepage}
+
+% ============ DOCUMENT ============
+\begin{document}
+
+\pagenumbering{roman}
+\input{content/title.tex}
+
+\tableofcontents
+\pagebreak
+\listoftables
+\pagebreak
+\listoffigures
+\pagebreak
+
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\input{content/01_introduction.tex}
+\input{content/02_task_distribution.tex}
+\input{content/03_problem_formulation.tex}
+\input{content/04_cnf_encoding.tex}
+\input{content/05_algorithms.tex}
+\input{content/06_experiments.tex}
+\input{content/07_conclusion.tex}
+
+% References
+\input{ref/ref.tex}
+
+% Appendix
+\appendix
+\cleardoublepage
+\input{appendix/appendix.tex}
+
+\end{document}

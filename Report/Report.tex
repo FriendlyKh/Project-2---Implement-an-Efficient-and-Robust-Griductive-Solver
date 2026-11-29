@@ -1,0 +1,907 @@
+\documentclass[11pt,a4paper]{article}
+
+% ============================================================================
+% PACKAGES
+% ============================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.4cm, headheight=14pt]{geometry}
+
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{tcolorbox}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepackage{hyperref}
+
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, backgrounds, calc}
+\pgfplotsset{compat=1.16}
+
+% ============================================================================
+% COLOR PALETTE & STYLING
+% ============================================================================
+\definecolor{PrimaryTeal}{HTML}{1B6B73}
+\definecolor{DarkNavy}{HTML}{1D3557}
+\definecolor{AccentCoral}{HTML}{D95D39}
+\definecolor{SoftBg}{HTML}{F4F7F8}
+\definecolor{BorderGray}{HTML}{CBD5E1}
+\definecolor{SuccessGreen}{HTML}{2A9D8F}
+\definecolor{WarnAmber}{HTML}{E9C46A}
+\definecolor{MutedText}{HTML}{475569}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=PrimaryTeal,
+    citecolor=DarkNavy,
+    urlcolor=PrimaryTeal,
+    pdftitle={CSC14003 Project 2: Griductive Solver},
+    pdfauthor={Nguyen Dinh Ngoc Khoa, Le Quang Minh, Bui Quang Minh, Pham Minh Nhat}
+}
+
+% Header & Footer
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{MutedText}CSC14003 $\mid$ Introduction to Artificial Intelligence}
+\fancyhead[R]{\small\color{MutedText}Project 2: Griductive Solver}
+\fancyfoot[L]{\small\color{MutedText}Faculty of Information Technology, University of Science, VNU-HCM}
+\fancyfoot[R]{\small\color{MutedText}Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% Section title formatting (clean, lightweight)
+\usepackage{titlesec}
+\titleformat{\section}{\Large\bfseries\color{PrimaryTeal}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries\color{DarkNavy}}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{DarkNavy}}{\thesubsubsection}{0.6em}{}
+
+% Box for callouts / placeholders
+\newtcolorbox{calloutbox}[2][PrimaryTeal]{
+    colback=SoftBg,
+    colframe=#1,
+    fonttitle=\bfseries,
+    title=#2,
+    boxrule=0.8pt,
+    arc=3pt,
+    left=8pt, right=8pt, top=6pt, bottom=6pt
+}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+
+% ============================================================================
+% DOCUMENT START
+% ============================================================================
+\begin{document}
+
+% ----------------------------------------------------------------------------
+% TITLE PAGE
+% ----------------------------------------------------------------------------
+\begin{titlepage}
+    \centering
+    \vspace*{0.6cm}
+    {\large\textsc{Vietnam National University, Ho Chi Minh City}}\\[0.2cm]
+    {\large\bfseries\textsc{University of Science}}\\[0.15cm]
+    {\normalsize Faculty of Information Technology}
+
+    \vspace{1.2cm}
+    \rule{\textwidth}{1.2pt}\\[0.5cm]
+    {\large\color{PrimaryTeal}\bfseries CSC14003 --- INTRODUCTION TO ARTIFICIAL INTELLIGENCE}\\[0.35cm]
+    {\Huge\bfseries\color{DarkNavy} Project 2: Griductive Solver}\\[0.35cm]
+    {\large\color{MutedText} A No-Guess Propositional Logic, Automatic CNF Encoding,\\ and DPLL SAT-Based Deductive Agent}
+    \\[0.4cm]
+    \rule{\textwidth}{1.2pt}
+
+    \vspace{1.2cm}
+    \begin{table}[H]
+        \centering
+        \renewcommand{\arraystretch}{1.35}
+        \begin{tabular}{@{}llllc@{}}
+            \toprule
+            \textbf{Role} & \textbf{Full Name} & \textbf{Student ID} & \textbf{Core Modules} & \textbf{Contribution} \\
+            \midrule
+            Member 1 & Nguyen Dinh Ngoc Khoa & \texttt{25122075} & \texttt{models/}, \texttt{engine/}, \texttt{gui/}, Video & 100\% \\
+            Member 2 & Le Quang Minh & \texttt{25122052} & \texttt{logic/}, CNF, Extensions & 100\% \\
+            Member 3 & Bui Quang Minh & \texttt{[Add Later]} & \texttt{solver/}, \texttt{experiments/} & 100\% \\
+            Member 4 & Pham Minh Nhat & \texttt{[Add Later]} & \texttt{agent/}, Entailment, Trace & 100\% \\
+            \bottomrule
+        \end{tabular}
+    \end{table}
+
+    \vspace{0.8cm}
+    \begin{calloutbox}[AccentCoral]{Demonstration Video URL (Google Drive)}
+        \textbf{Video Link:} \texttt{[PLACEHOLDER --- Insert Google Drive sharing link here]}\\[0.2em]
+        \small\color{MutedText}\textit{Note: Sharing permission will be set to ``Anyone with the link can view'' and verified in an incognito browser window before final submission (not a YouTube link).}
+    \end{calloutbox}
+
+    \vfill
+    {\normalsize Ho Chi Minh City, November 2026}
+\end{titlepage}
+
+% ----------------------------------------------------------------------------
+% TABLE OF CONTENTS
+% ----------------------------------------------------------------------------
+\tableofcontents
+\newpage
+
+% ============================================================================
+% SECTION 1: INTRODUCTION
+% ============================================================================
+\section{Introduction}
+
+\textbf{Griductive}~\cite{griductive} is a grid-based logical deduction game played on an $N \times N$ board where each cell represents a character whose hidden status is either \texttt{CRIMINAL} or \texttt{INNOCENT}. A few cards are face-up initially, revealing both their true statuses and true structured clues. Every time a player proves the status of an unrevealed character, that card flips face-up and exposes a new clue. Unlike trial-and-error puzzle games, Griductive enforces a strict \textbf{no-guessing} rule: a verdict is accepted if and only if it follows as a logical consequence of the currently revealed information.
+
+In this project, we design and implement a complete, modular Python system that:
+\begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
+    \item Reimplements Griductive with a Flask-based interactive Web GUI supporting card flipping, clue-region visual highlighting, verdict validation (\texttt{ACCEPTED}, \texttt{NOT\_PROVABLE}, \texttt{CONTRADICTED}), hints, and step-by-step or full auto-solving.
+    \item Automatically translates structured clues---covering all six core templates plus two distinct extensions (\texttt{PARITY} and \texttt{COMPARE})---into Conjunctive Normal Form (CNF) without any hand-written puzzle formulas, accompanied by direct semantic evaluators.
+    \item Implements a from-scratch \textbf{Davis--Putnam--Logemann--Loveland (DPLL)} SAT solver with unit propagation, conflict detection, deterministic variable selection (MOM and smallest-index heuristics), optional pure literal elimination, backtracking, and full instrumentation.
+    \item Builds an autonomous \textbf{Deductive Logic Agent} using proof-by-refutation entailment queries, strict GameEngine--LogicAgent state isolation, deduction trace logging, and blocking-clause uniqueness verification.
+    \item Benchmarks the complete system across a 12-puzzle suite ($3 \times 3$, $4 \times 4$, and $5 \times 5$ stress tests) and compares solver heuristics on the exact same puzzle set.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        node distance=0.8cm and 1.2cm,
+        box/.style={rectangle, draw=DarkNavy, thick, rounded corners=3pt, fill=white, minimum width=3.1cm, minimum height=0.85cm, align=center, font=\small},
+        subbox/.style={rectangle, draw=PrimaryTeal, thick, rounded corners=3pt, fill=SoftBg, minimum width=2.9cm, minimum height=0.8cm, align=center, font=\footnotesize},
+        arrow/.style={-{Stealth[length=2.5mm]}, thick, color=DarkNavy}
+    ]
+        % Game Engine Group
+        \node[box] (puzzle) {\textbf{Puzzle Model}\\{\scriptsize Grid, Hidden Statuses, Clues}};
+        \node[box, below=0.65cm of puzzle] (engine) {\textbf{GameEngine}\\{\scriptsize Verdict Validator \& State}};
+
+        % Firewall
+        \node[rectangle, draw=AccentCoral, very thick, dashed, rounded corners=4pt, fill=AccentCoral!8, minimum width=3.2cm, minimum height=1.2cm, align=center, font=\small, right=1.3cm of engine] (firewall) {\textbf{\color{AccentCoral}Public API Firewall}\\{\scriptsize Revealed Clues \&}\\{\scriptsize Proven Verdicts Only}};
+
+        % Logic Agent Group
+        \node[subbox, right=1.3cm of firewall, yshift=1.2cm] (kb) {\textbf{KnowledgeBase ($KB_t$)}\\{\scriptsize CNFEncoder + VariableMap}};
+        \node[subbox, below=0.55cm of kb] (entail) {\textbf{EntailmentChecker}\\{\scriptsize $KB_t \land \neg C_i$ / $KB_t \land C_i$}};
+        \node[subbox, below=0.55cm of entail] (dpll) {\textbf{DPLL SAT Solver}\\{\scriptsize Unit Prop + Backtrack}};
+
+        % GUI
+        \node[box, above=0.8cm of firewall] (gui) {\textbf{Flask Web GUI}\\{\scriptsize Board, Highlight, Hint, Auto}};
+
+        % Containers
+        \begin{scope}[on background layer]
+            \node[draw=DarkNavy!50, fill=DarkNavy!4, rounded corners=5pt, inner sep=8pt, fit=(puzzle)(engine), label={[font=\footnotesize\bfseries\color{DarkNavy}]above:Authoritative Layer}] {};
+            \node[draw=PrimaryTeal!60, fill=PrimaryTeal!5, rounded corners=5pt, inner sep=8pt, fit=(kb)(entail)(dpll), label={[font=\footnotesize\bfseries\color{PrimaryTeal}]above:LogicAgent Layer}] {};
+        \end{scope}
+
+        % Arrows
+        \draw[arrow] (puzzle) -- (engine);
+        \draw[arrow] (engine) -- node[above, font=\scriptsize] {public view} (firewall);
+        \draw[arrow] (firewall) |- (kb);
+        \draw[arrow] (kb) -- (entail);
+        \draw[arrow] (entail) edge[<->] (dpll);
+        \draw[arrow, color=AccentCoral] (entail.west) -- ++(-0.55,0) |- node[below, pos=0.75, font=\scriptsize, color=AccentCoral] {forced verdict} (engine.south east);
+        \draw[arrow, dashed] (gui) -- (firewall);
+        \draw[arrow, dashed] (gui.west) -| (engine.north east);
+    \end{tikzpicture}
+    \caption{High-level system architecture showing the strict firewall between \texttt{GameEngine} (authoritative ground truth) and \texttt{LogicAgent} (purely deductive reasoning over public state).}
+    \label{fig:architecture}
+\end{figure}
+
+% ============================================================================
+% SECTION 2: PROJECT PLANNING AND TASK DISTRIBUTION
+% ============================================================================
+\section{Project Planning and Task Distribution}
+
+\subsection{Team Responsibilities and Contribution Evaluation}
+
+Our team consists of four members. We divided the 100-point rubric into four decoupled technical areas connected by clean interface contracts, allowing parallel development and independent unit testing throughout the three-week schedule.
+
+Per Section 4.6 of the project specification, each member's individual score is computed fairly from the group score using:
+\begin{equation}
+    \text{Individual Score} = \text{Group Score} \times \text{Completion Percentage}.
+\end{equation}
+
+Table~\ref{tab:task_dist} documents each member's assigned modules, specific responsibilities, and agreed completion percentage after peer review.
+
+\begin{table}[H]
+    \centering
+    \caption{Project planning, task distribution, and individual contribution percentages.}
+    \label{tab:task_dist}
+    \renewcommand{\arraystretch}{1.25}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}llXcc@{}}
+        \toprule
+        \textbf{Member} & \textbf{Student ID} & \textbf{Assigned Modules \& Responsibilities} & \textbf{Rubric Weight} & \textbf{Completion} \\
+        \midrule
+        \textbf{Nguyen Dinh Ngoc Khoa} \newline (Member 1) & \texttt{25122075} &
+        Data models (\texttt{models/}), authoritative \texttt{GameEngine} with strict public-state firewall (\texttt{engine/}), Flask Web GUI with card flipping and clue highlighting (\texttt{gui/}), project scaffold, and demonstration video production. &
+        20 pts + Shared Report & \textbf{100\%} \\
+        \midrule
+        \textbf{Le Quang Minh} \newline (Member 2) & \texttt{25122052} &
+        Deterministic \texttt{VariableMap}, automatic \texttt{CNFEncoder} for 6 core templates + 2 extensions (\texttt{PARITY}, \texttt{COMPARE}), monotonic \texttt{KnowledgeBase}, direct \texttt{SemanticEvaluator} (\texttt{logic/}), CLI entry point (\texttt{main.py}), and CNF derivations. &
+        17.5 pts + Shared Report & \textbf{100\%} \\
+        \midrule
+        \textbf{Bui Quang Minh} \newline (Member 3) & \texttt{[Add Later]} &
+        From-scratch \texttt{DPLL} SAT solver with unit propagation, MOM/smallest heuristics, optional pure literal elimination, and \texttt{SolverStats} (\texttt{solver/}); automated benchmark runner (\texttt{experiments/}) and experimental evaluation. &
+        20 pts + Shared Report & \textbf{100\%} \\
+        \midrule
+        \textbf{Pham Minh Nhat} \newline (Member 4) & \texttt{[Add Later]} &
+        Proof-by-refutation \texttt{EntailmentChecker}, autonomous no-guess \texttt{LogicAgent}, \texttt{DeductionTrace}, deductive \texttt{HintProvider}, full clue-set uniqueness check (\texttt{agent/}), integration debugging, and algorithm analysis. &
+        27.5 pts + Shared Report & \textbf{100\%} \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Development Workflow and Verification}
+
+We coordinated development via GitHub feature branches and pull requests following a three-week schedule:
+\begin{itemize}[leftmargin=1.5em, itemsep=2pt]
+    \item \textbf{Week 1 (Design \& Contracts):} Defined JSON puzzle schemas, class interfaces, and mockable boundaries so \texttt{DPLL} could be tested on raw DIMACS clauses while \texttt{CNFEncoder} was verified against \texttt{SemanticEvaluator}.
+    \item \textbf{Week 2 (Core Implementation):} Completed \texttt{GameEngine}, \texttt{CNFEncoder} (including \texttt{PARITY} and \texttt{COMPARE}), \texttt{DPLL}, \texttt{EntailmentChecker}, \texttt{LogicAgent}, and the Flask Web GUI.
+    \item \textbf{Week 3 (Integration, Testing \& Benchmarking):} Expanded the puzzle suite to 12 puzzles across $3\times 3$, $4\times 4$, and $5\times 5$ grids, verified all \textbf{46 unit tests} (\texttt{pytest Source/tests/}), ran heuristic benchmarks, and compiled the final report and demo video.
+\end{itemize}
+
+% ============================================================================
+% SECTION 3: PROBLEM FORMULATION
+% ============================================================================
+\section{Problem Formulation}
+
+\subsection{Propositional Variables}
+
+A Griductive puzzle is defined on an $N \times N$ grid ($N \in \{3, 4, 5\}$) with columns lettered $\text{A}, \text{B}, \dots$ from left to right and rows numbered $1, 2, \dots, N$ from top to bottom. For every character $i \in \{1, \dots, N^2\}$, we introduce one \textbf{primary Boolean variable}:
+\begin{equation}
+    C_i = \begin{cases}
+        \text{True},  & \text{if character } i \text{ is a \texttt{CRIMINAL}}, \\
+        \text{False}, & \text{if character } i \text{ is an \texttt{INNOCENT}}.
+    \end{cases}
+\end{equation}
+
+In our implementation (\texttt{logic/variable\_map.py}), \texttt{VariableMap.register\_all()} sorts all characters deterministically by canonical cell identifier (e.g., \texttt{A1}, \texttt{A2}, \dots) and assigns consecutive positive integers $1, 2, \dots, N^2$. In DIMACS CNF notation, $+i$ represents the positive literal $C_i$ and $-i$ represents $\neg C_i$.
+
+Whenever an advanced clue encoding requires helper variables (specifically \texttt{PARITY} and \texttt{COMPARE}), \texttt{CNFEncoder} allocates \textbf{auxiliary variables} strictly starting at $N^2 + 1$ via \texttt{\_new\_aux\_var()}. This guarantees complete separation between primary variables $V_{\text{primary}} = \{1, \dots, N^2\}$ and auxiliary variables $V_{\text{aux}} = \{N^2+1, \dots, N^2+m\}$.
+
+\subsection{Regions and Clue Semantics}
+
+A \textbf{region} $R \subseteq \{1, \dots, N^2\}$ resolves deterministically to a set of distinct cells via \texttt{Grid.get\_region()}. Our implementation supports all required region types:
+\begin{itemize}[leftmargin=1.5em, itemsep=1pt]
+    \item \texttt{row}: all cells sharing a given 1-based row number;
+    \item \texttt{column}: all cells sharing a given column letter;
+    \item \texttt{neighbors}: the orthogonal and diagonal neighbors (up to 8 cells) of a center cell, excluding the center cell itself;
+    \item \texttt{cells}: an explicit list of distinct cell identifiers (plus \texttt{all} for the full grid).
+\end{itemize}
+
+Every revealed clue is guaranteed to be \textbf{true} regardless of whether its owner is a Criminal or Innocent. Table~\ref{tab:clue_semantics} summarizes the formal semantics of all six required core templates and our \textbf{two distinct extensions} (\texttt{PARITY} and \texttt{COMPARE}). Here, we identify $\text{True} \equiv 1$ and $\text{False} \equiv 0$ inside summations.
+
+\begin{table}[H]
+    \centering
+    \caption{Supported clue templates: six core templates and two extensions.}
+    \label{tab:clue_semantics}
+    \renewcommand{\arraystretch}{1.25}
+    \small
+    \begin{tabularx}{\textwidth}{@{}llXl@{}}
+        \toprule
+        \textbf{Category} & \textbf{Clue Type} & \textbf{Meaning} & \textbf{Logical Semantics} \\
+        \midrule
+        Core & \texttt{FACT} & Character $i$ has a specified status. & $C_i$ or $\neg C_i$ \\
+        Core & \texttt{SAME} & Characters $i$ and $j$ share the same status. & $C_i \leftrightarrow C_j$ \\
+        Core & \texttt{DIFFERENT} & Characters $i$ and $j$ have opposite statuses. & $C_i \oplus C_j$ \\
+        Core & \texttt{EXACTLY} & Exactly $k$ criminals in region $R$ ($0 \le k \le |R|$). & $\sum_{i \in R} C_i = k$ \\
+        Core & \texttt{AT\_LEAST} & At least $k$ criminals in region $R$. & $\sum_{i \in R} C_i \ge k$ \\
+        Core & \texttt{AT\_MOST} & At most $k$ criminals in region $R$. & $\sum_{i \in R} C_i \le k$ \\
+        \midrule
+        Extension 1 & \texttt{PARITY} & Number of criminals in $R$ is odd ($p=1$) or even ($p=0$). & $\left(\sum_{i \in R} C_i\right) \bmod 2 = p$ \\
+        Extension 2 & \texttt{COMPARE} & Compares criminal counts between $R_A$ and $R_B$ for $\bowtie \in \{>, <, \ge, \le, =, \neq\}$. & $\sum_{i \in R_A} C_i \bowtie \sum_{j \in R_B} C_j$ \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+To independently verify puzzle validity and cross-check our CNF encoder without invoking the SAT solver, we implemented \texttt{SemanticEvaluator} (\texttt{logic/semantic\_evaluator.py}), which directly evaluates every one of the eight clue templates against any complete truth assignment $\alpha: \text{CellID} \to \{\text{True}, \text{False}\}$.
+
+\subsection{Knowledge Base ($KB_t$)}
+
+At deduction step $t$, let $\mathcal{R}_t$ denote the set of currently revealed clues and $\mathcal{P}_t$ denote the set of characters whose statuses have already been proven (including initially face-up cards). The public Knowledge Base $KB_t$ is defined monotonically as:
+\begin{equation}
+    KB_t = \left( \bigwedge_{c \in \mathcal{R}_t} \operatorname{CNF}(c) \right) \land \left( \bigwedge_{i \in \mathcal{P}_t} \ell_i \right),
+\end{equation}
+where $\ell_i = C_i$ if character $i$ is proven \texttt{CRIMINAL}, and $\ell_i = \neg C_i$ if proven \texttt{INNOCENT}. Hidden statuses and unrevealed clues are \textbf{never} inserted into $KB_t$. \texttt{KnowledgeBase.get\_stats()} dynamically reports total variables, auxiliary variables, total clauses, clue clauses, and verdict unit clauses.
+
+\subsection{Reveal Protocol and Firewall Architecture}
+
+Our system strictly enforces the separation between \texttt{GameEngine} and \texttt{LogicAgent} (Figure~\ref{fig:architecture}):
+\begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
+    \item \textbf{Public State Isolation:} \texttt{GameEngine.get\_public\_state()} returns \texttt{status=None} and \texttt{clue=None} for every unrevealed cell. \texttt{LogicAgent} and \texttt{HintProvider} only access this public state and \texttt{build\_public\_kb()}.
+    \item \textbf{Verdict Submission Protocol:} When a user or agent submits a verdict $v \in \{\texttt{CRIMINAL}, \texttt{INNOCENT}\}$ for an unresolved cell $i$, \texttt{GameEngine.submit\_verdict()} first verifies logical entailment against $KB_t$:
+    \begin{itemize}[leftmargin=1.2em, itemsep=1pt]
+        \item If neither status is entailed ($KB_t \not\models C_i$ and $KB_t \not\models \neg C_i$), the engine rejects the verdict with \texttt{NOT\_PROVABLE} without revealing the card.
+        \item If the opposite status is entailed (or disagrees with ground truth), it rejects with \texttt{CONTRADICTED} without revealing the card.
+        \item If $KB_t$ itself is unsatisfiable, it reports \texttt{INCONSISTENT}.
+        \item Only when $v$ is logically entailed and matches ground truth does the engine return \texttt{ACCEPTED}, mark the card's status, flip it face-up, and reveal its clue to form $KB_{t+1}$.
+    \end{itemize}
+    \item \textbf{Interactive Web GUI:} Built with Flask~\cite{flask} (\texttt{gui/app.py}, \texttt{gui/controls.py}), the interface renders the $N\times N$ coordinate grid, character names, professions, face-up/face-down cards, and clue-region highlighting (\texttt{gui/clue\_highlight.py}), alongside \texttt{Load}, \texttt{Restart}, \texttt{Hint}, \texttt{Step}, and \texttt{Auto Solve} controls.
+\end{enumerate}
+
+% ============================================================================
+% SECTION 4: CNF ENCODING AND DERIVATIONS
+% ============================================================================
+\section{Automatic CNF Encoding and Derivations}
+
+No puzzle in our project contains hand-written CNF. Every active clue is automatically translated into DIMACS clauses by \texttt{CNFEncoder} (\texttt{logic/cnf\_encoder.py}). Below we derive the exact CNF formulations for binary clues, counting clues, and both extensions.
+
+\subsection{Binary Clue Derivations (\texttt{SAME} and \texttt{DIFFERENT})}
+
+\subsubsection{Derivation of \texttt{SAME}}
+A \texttt{SAME} clue states that two characters $i$ and $j$ have the same status, i.e., $C_i \leftrightarrow C_j$. Expanding the biconditional into implications and applying material implication $(P \to Q) \equiv (\neg P \lor Q)$:
+\begin{align}
+    C_i \leftrightarrow C_j
+    &\equiv (C_i \to C_j) \land (C_j \to C_i) \\
+    &\equiv (\neg C_i \lor C_j) \land (\neg C_j \lor C_i) \\
+    &\equiv (\neg C_i \lor C_j) \land (C_i \lor \neg C_j).
+\end{align}
+This produces $2$ binary clauses and $0$ auxiliary variables.
+
+\textbf{Concrete Example (\texttt{3x3/puzzle\_01.json}):} Bob's clue at \texttt{B1} states \textit{``Bob (\texttt{B1}) and Franz (\texttt{C2}) have the same status.''} Under \texttt{VariableMap}, \texttt{B1} maps to variable $4$ and \texttt{C2} maps to variable $8$. The encoder emits:
+\[
+    (\neg C_4 \lor C_8) \land (C_4 \lor \neg C_8) \quad \longleftrightarrow \quad \texttt{[[-4, 8], [4, -8]]}.
+\]
+
+\subsubsection{Derivation of \texttt{DIFFERENT}}
+A \texttt{DIFFERENT} clue asserts $C_i \oplus C_j$ (exclusive-OR), meaning $C_i$ and $C_j$ cannot both be False and cannot both be True:
+\begin{align}
+    C_i \oplus C_j
+    &\equiv (C_i \lor C_j) \land \neg(C_i \land C_j) \\
+    &\equiv (C_i \lor C_j) \land (\neg C_i \lor \neg C_j).
+\end{align}
+This yields $2$ binary clauses and $0$ auxiliary variables.
+
+\subsection{Counting Clue Derivations (\texttt{AT\_LEAST}, \texttt{AT\_MOST}, \texttt{EXACTLY})}
+
+Because Griductive regions on $3 \times 3$, $4 \times 4$, and $5 \times 5$ boards are small ($|R| \le 8$ for rows, columns, and 8-neighborhoods), we employ the \textbf{direct combinatorial cardinality encoding}, which introduces $0$ auxiliary variables. Let $R$ be a region of size $n = |R|$ with sorted primary variables $X = \{C_{i_1}, \dots, C_{i_n}\}$.
+
+\subsubsection{Derivation of \texttt{AT\_MOST}$(k, R)$}
+The constraint $\sum_{i \in R} C_i \le k$ holds if and only if \emph{no subset} of $k+1$ characters in $R$ are all Criminals. For every subset $S \subseteq R$ with $|S| = k+1$, we forbid $\bigwedge_{i \in S} C_i$. By De Morgan's Law:
+\begin{equation}
+    \sum_{i \in R} C_i \le k \iff \bigwedge_{\substack{S \subseteq R \\ |S| = k+1}} \neg \left( \bigwedge_{i \in S} C_i \right) \equiv \bigwedge_{\substack{S \subseteq R \\ |S| = k+1}} \left( \bigvee_{i \in S} \neg C_i \right).
+\end{equation}
+Boundary cases: if $k \ge n$, the constraint is a tautology (empty CNF \texttt{[]}); if $k < 0$, it is unsatisfiable (empty clause \texttt{[[]]}). The number of clauses generated is $\binom{n}{k+1}$.
+
+\subsubsection{Derivation of \texttt{AT\_LEAST}$(k, R)$}
+The constraint $\sum_{i \in R} C_i \ge k$ is equivalent to having at most $n - k$ Innocents in $R$. Thus, \emph{no subset} of $n - k + 1$ characters in $R$ may all be Innocent. For every subset $S \subseteq R$ with $|S| = n - k + 1$, we forbid $\bigwedge_{i \in S} \neg C_i$:
+\begin{equation}
+    \sum_{i \in R} C_i \ge k \iff \bigwedge_{\substack{S \subseteq R \\ |S| = n-k+1}} \neg \left( \bigwedge_{i \in S} \neg C_i \right) \equiv \bigwedge_{\substack{S \subseteq R \\ |S| = n-k+1}} \left( \bigvee_{i \in S} C_i \right).
+\end{equation}
+Boundary cases: if $k \le 0$, tautology (\texttt{[]}); if $k > n$, unsatisfiable (\texttt{[[]]}). This generates $\binom{n}{n-k+1}$ clauses.
+
+\subsubsection{Derivation of \texttt{EXACTLY}$(k, R)$}
+An exact count combines both bounds:
+\begin{equation}
+    \operatorname{CNF}\!\left(\sum_{i \in R} C_i = k\right) = \operatorname{CNF}\!\left(\sum_{i \in R} C_i \le k\right) \land \operatorname{CNF}\!\left(\sum_{i \in R} C_i \ge k\right),
+\end{equation}
+producing $\binom{n}{k+1} + \binom{n}{n-k+1}$ clauses and $0$ auxiliary variables. In particular, \texttt{EXACTLY(0, R)} emits $n$ negative unit clauses $\bigwedge_{i \in R} (\neg C_i)$.
+
+\textbf{Concrete Example (\texttt{3x3/puzzle\_01.json}):} Alice's initially revealed clue at \texttt{A1} states \textit{``Exactly 1 criminal in row 1''} ($R = \{\texttt{A1}, \texttt{B1}, \texttt{C1}\}$, variables $\{1, 4, 7\}$, $n=3, k=1$):
+\begin{itemize}[leftmargin=1.5em, itemsep=1pt]
+    \item \texttt{AT\_MOST}$(1, R)$ forbids every pair ($k+1 = 2$) of Criminals ($\binom{3}{2} = 3$ clauses):
+    \[
+        (\neg C_1 \lor \neg C_4) \land (\neg C_1 \lor \neg C_7) \land (\neg C_4 \lor \neg C_7).
+    \]
+    \item \texttt{AT\_LEAST}$(1, R)$ forbids all $n-k+1 = 3$ characters being Innocent ($\binom{3}{3} = 1$ clause):
+    \[
+        (C_1 \lor C_4 \lor C_7).
+    \]
+\end{itemize}
+In total, \texttt{EXACTLY(1, Row 1)} yields $4$ clauses and $0$ auxiliary variables.
+
+\subsection{Extension 1: \texttt{PARITY} via Tseitin XOR-Chain}
+
+A naive truth-table CNF encoding of $x_1 \oplus x_2 \oplus \dots \oplus x_n$ requires $2^{n-1}$ clauses. To keep the formula linear in $|R|$, \texttt{encode\_parity()} decomposes the $n$-ary XOR into a chain of binary XORs using $n-1$ fresh auxiliary variables $a_1, \dots, a_{n-1}$ via the Tseitin transformation~\cite{tseitin1983}:
+\begin{equation}
+    a_1 \leftrightarrow (x_1 \oplus x_2), \quad a_2 \leftrightarrow (a_1 \oplus x_3), \quad \dots, \quad a_{n-1} \leftrightarrow (a_{n-2} \oplus x_n).
+\end{equation}
+Each binary equivalence $a \leftrightarrow (u \oplus v)$ is expanded into exactly $4$ ternary clauses (forbidding the $4$ invalid truth assignments to $(a, u, v)$):
+\begin{equation}
+    (\neg a \lor u \lor v) \land (\neg a \lor \neg u \lor \neg v) \land (a \lor \neg u \lor v) \land (a \lor u \lor \neg v).
+\end{equation}
+Finally, a single unit clause enforces the target parity: $[a_{n-1}]$ for \texttt{odd}, or $[\neg a_{n-1}]$ for \texttt{even}. For a region of size $n \ge 1$, this uses $n-1$ auxiliary variables and $4(n-1)+1$ clauses.
+
+\textbf{Concrete Example (\texttt{3x3/puzzle\_02.json}):} Alex's clue at \texttt{A1} states \textit{``Odd number of criminals in row 1''} ($x_1 = C_1, x_2 = C_4, x_3 = C_7$). Introducing $a_1 = 10$ and $a_2 = 11$, the encoder emits $4(2) + 1 = 9$ clauses: $4$ clauses for $a_1 \leftrightarrow (C_1 \oplus C_4)$, $4$ clauses for $a_2 \leftrightarrow (a_1 \oplus C_7)$, and the unit clause $(a_2)$.
+
+\subsection{Extension 2: \texttt{COMPARE} via Count-Pair Selector Encoding}
+
+For a regional comparison $\sum_{i \in R_A} C_i \bowtie \sum_{j \in R_B} C_j$, let $n_A = |R_A|$ and $n_B = |R_B|$. The encoder enumerates all feasible count pairs
+\[
+    \mathcal{F} = \{(k_a, k_b) \in \{0,\dots,n_A\} \times \{0,\dots,n_B\} \mid k_a \bowtie k_b\}.
+\]
+For each feasible pair $p = (k_a, k_b) \in \mathcal{F}$, we allocate one fresh auxiliary selector variable $s_p$ and encode the implication:
+\begin{equation}
+    s_p \to \Big( \operatorname{CNF}(\texttt{EXACTLY}(k_a, R_A)) \land \operatorname{CNF}(\texttt{EXACTLY}(k_b, R_B)) \Big)
+\end{equation}
+by prepending $\neg s_p$ to every clause of the two \texttt{EXACTLY} formulas. Finally, we add one disjunction clause $\bigvee_{p \in \mathcal{F}} s_p$ ensuring that at least one feasible count pair holds. While exact and general for all six operators ($>, <, \ge, \le, =, \neq$), the number of auxiliary variables is $|\mathcal{F}| \le (n_A+1)(n_B+1)$, which we analyze quantitatively in Section~\ref{sec:experiments}.
+
+% ============================================================================
+% SECTION 5: ALGORITHMS
+% ============================================================================
+\section{Algorithms}
+
+\subsection{DPLL SAT Solver}
+
+Our SAT solver (\texttt{solver/dpll.py}) implements the recursive \textbf{Davis--Putnam--Logemann--Loveland (DPLL)} algorithm~\cite{dpll1962, biere2009} over DIMACS CNF formulas with assumption literal support (so entailment queries $KB_t \land \neg C_i$ do not mutate the base clause list).
+
+\begin{algorithm}[H]
+\caption{DPLL SAT Solver with Unit Propagation and Deterministic Branching}
+\label{alg:dpll}
+\begin{algorithmic}[1]
+\Function{DPLL}{$\Phi$, $\alpha$, $n$}
+    \State Check wall-clock timeout; raise \texttt{TimeoutError} if exceeded
+    \State $(\Phi, \alpha, \text{conflict}) \gets$ \textproc{UnitPropagate}$(\Phi, \alpha)$
+    \If{$\text{conflict}$}
+        \State \Return $(\text{False}, \text{None})$
+    \EndIf
+    \If{\texttt{use\_pure\_literal} and $\Phi \neq \emptyset$}
+        \State $(\Phi, \alpha) \gets$ \textproc{PureLiteralElimination}$(\Phi, \alpha)$
+    \EndIf
+    \If{$\emptyset \in \Phi$}
+        \State \texttt{stats.conflicts++}
+        \State \Return $(\text{False}, \text{None})$
+    \EndIf
+    \If{all clauses in $\Phi$ are satisfied by $\alpha$}
+        \State \Return $(\text{True}, \alpha)$
+    \EndIf
+    \State $v \gets$ \textproc{ChooseVariable}$(\Phi, \alpha, n)$ \Comment{MOM or Smallest index}
+    \State \texttt{stats.decisions++}
+    \State $\Phi^+ \gets$ \textproc{Simplify}$(\Phi, +v)$
+    \State $(\text{sat}, M) \gets$ \textproc{DPLL}$(\Phi^+, \alpha \cup \{v \mapsto \text{True}\}, n)$
+    \If{$\text{sat}$}
+        \State \Return $(\text{True}, M)$
+    \EndIf
+    \State \texttt{stats.backtracks++}
+    \State $\Phi^- \gets$ \textproc{Simplify}$(\Phi, -v)$
+    \State \Return \textproc{DPLL}$(\Phi^-, \alpha \cup \{v \mapsto \text{False}\}, n)$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+Key design details of \texttt{DPLL}:
+\begin{itemize}[leftmargin=1.5em, itemsep=2pt]
+    \item \textbf{Preprocessing (\texttt{\_prepare\_clauses}):} Deduplicates literals within each clause, removes tautological clauses containing both $+v$ and $-v$, and appends assumption literals as unit clauses without mutating caller data.
+    \item \textbf{Unit Propagation:} Repeatedly scans for unit clauses $[l]$, assigns $|l|$ to $(l > 0)$, increments \texttt{propagations}, and simplifies $\Phi$ by dropping satisfied clauses and removing $-l$ from remaining clauses until fixpoint or conflict ($\emptyset \in \Phi$).
+    \item \textbf{Deterministic Variable Selection:} Supports two deterministic heuristics:
+    \begin{enumerate}[leftmargin=1.2em, itemsep=1pt]
+        \item \textbf{MOM (Default):} Computes the minimum remaining clause length $L_{\min}$ and selects the unassigned variable $v$ maximizing the Maximum Occurrences in clauses of Minimum Size score:
+        \begin{equation}
+            \operatorname{MOM}(v) = \big(f^+(v) + f^-(v)\big) \cdot 2^2 + f^+(v) \cdot f^-(v),
+        \end{equation}
+        where $f^+(v)$ and $f^-(v)$ are the counts of $+v$ and $-v$ in clauses of length $L_{\min}$, breaking ties deterministically by smallest variable index.
+        \item \textbf{Smallest:} Picks the smallest unassigned integer $v \in \{1, \dots, n\}$.
+    \end{enumerate}
+    \item \textbf{Model Completion:} On \texttt{SAT}, any remaining don't-care variables are deterministically assigned \texttt{False} to return a complete assignment over $\{1, \dots, n\}$.
+\end{itemize}
+
+\subsection{Entailment Classification (Model vs. Logical Consequence)}
+
+A single satisfying model of $KB_t$ is \emph{not} sufficient to prove a verdict, because other models may assign the opposite status to character $i$. A verdict is logically forced if and only if it holds in \emph{every} model of $KB_t$. By refutation completeness~\cite{russell2020}:
+\begin{align}
+    KB_t \models C_i      &\iff KB_t \land \neg C_i \text{ is UNSAT}, \\
+    KB_t \models \neg C_i &\iff KB_t \land C_i \text{ is UNSAT}.
+\end{align}
+\texttt{EntailmentChecker.check()} (\texttt{agent/entailment.py}) performs two DPLL queries with assumption literals $[-v]$ and $[+v]$, classifying character $i$ according to Table~\ref{tab:entailment}.
+
+\begin{table}[H]
+    \centering
+    \caption{Entailment classification matrix from two DPLL refutation queries.}
+    \label{tab:entailment}
+    \renewcommand{\arraystretch}{1.2}
+    \small
+    \begin{tabular}{@{}cccl@{}}
+        \toprule
+        $KB_t \land \neg C_i$ & $KB_t \land C_i$ & \textbf{Returned Verdict} & \textbf{Logical Interpretation} \\
+        \midrule
+        UNSAT & SAT   & \texttt{CRIMINAL}     & $C_i$ is True in all models ($KB_t \models C_i$). \\
+        SAT   & UNSAT & \texttt{INNOCENT}     & $C_i$ is False in all models ($KB_t \models \neg C_i$). \\
+        SAT   & SAT   & \texttt{UNKNOWN}      & Both statuses are consistent; \textbf{never guess}. \\
+        UNSAT & UNSAT & \texttt{INCONSISTENT} & $KB_t$ itself has no models (contradiction). \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Full Clue Set Uniqueness Checking}
+
+A valid Griductive puzzle must admit exactly one complete Criminal/Innocent assignment across its full clue set. \texttt{LogicAgent.check\_uniqueness()} verifies this via a \textbf{blocking-clause} procedure:
+\begin{enumerate}[leftmargin=1.5em, itemsep=1pt]
+    \item Encode every clue in the puzzle into a full CNF formula $\Phi$ over $V_{\text{primary}} \cup V_{\text{aux}}$.
+    \item Run \texttt{DPLL.solve($\Phi$)}. If \texttt{UNSAT}, return \texttt{False} (inconsistent puzzle).
+    \item Otherwise, let $M_1$ be the returned model. Construct a blocking clause over \textbf{primary variables only}:
+    \begin{equation}
+        B(M_1) = \bigvee_{v \in V_{\text{primary}}} \Big( \text{if } M_1(v) = \text{True then } \neg v \text{ else } +v \Big).
+    \end{equation}
+    \item Run \texttt{DPLL.solve($\Phi \land B(M_1)$)}. If \texttt{UNSAT}, no second primary assignment exists and the puzzle has a \textbf{unique} solution (\texttt{True}); if \texttt{SAT}, the puzzle is ambiguous (\texttt{False}).
+\end{enumerate}
+Crucially, restricting $B(M_1)$ to $V_{\text{primary}}$ prevents false ambiguity reports when auxiliary variables (such as selector variables in \texttt{COMPARE}) could take multiple valid values for the same character assignment.
+
+\subsection{No-Guess Deduction Loop and Hint Engine}
+
+\texttt{LogicAgent.solve()} (\texttt{agent/logic\_agent.py}) executes the progressive deduction loop shown in Algorithm~\ref{alg:deduction}. At each iteration, it scans unresolved cells in deterministic row-major order (\texttt{A1, B1, \dots}) and stops at the first logically forced character. It submits the verdict to \texttt{GameEngine}, incorporates the newly revealed clue and proven unit literal into $KB_t$, and logs a \texttt{TraceStep} recording step number, active clue IDs, SAT queries executed, verdict, and newly revealed clue. If a full scan yields no forced cell, the agent halts cleanly with terminal state \texttt{UNKNOWN} (deadlock) without guessing.
+
+\begin{algorithm}[H]
+\caption{Autonomous No-Guess Deduction Loop (\texttt{LogicAgent.solve})}
+\label{alg:deduction}
+\begin{algorithmic}[1]
+\State $KB \gets \text{engine.build\_public\_kb()}$ \Comment{Only initially revealed clues \& verdicts}
+\State $\text{trace} \gets \emptyset$
+\While{\textbf{not} $\text{engine.is\_solved()}$}
+    \State $\text{progressed} \gets \text{False}$
+    \ForAll{$\text{cell\_id} \in \text{engine.get\_public\_state()[\texttt{"unresolved\_cells"}]}$} \Comment{Row-major order}
+        \State $v \gets \text{entailment.check\_cell}(KB, \text{cell\_id})$
+        \If{$v = \texttt{INCONSISTENT}$}
+            \State \textbf{return} $\text{trace}$ with terminal state \texttt{INCONSISTENT}
+        \EndIf
+        \If{$v \in \{\texttt{CRIMINAL}, \texttt{INNOCENT}\}$}
+            \State $\text{res} \gets \text{engine.submit\_verdict}(\text{cell\_id}, v)$ \Comment{Must return \texttt{ACCEPTED}}
+            \State $c_{\text{new}} \gets \text{engine.reveal\_card}(\text{cell\_id})$
+            \State $KB.\text{add\_clue}(c_{\text{new}})$; \quad $KB.\text{add\_verdict}(\text{cell\_id}, v == \texttt{CRIMINAL})$
+            \State Append step record to $\text{trace}$
+            \State $\text{progressed} \gets \text{True}$; \quad \textbf{break}
+        \EndIf
+    \EndFor
+    \If{\textbf{not} $\text{progressed}$}
+        \State \textbf{return} $\text{trace}$ with terminal state \texttt{UNKNOWN} \Comment{No guessing!}
+    \EndIf
+\EndWhile
+\State \textbf{return} $\text{trace}$ with terminal state \texttt{SOLVED}
+\end{algorithmic}
+\end{algorithm}
+
+Similarly, \texttt{HintProvider.get\_hint()} (\texttt{agent/hint.py}) scans unresolved cells in row-major order using only the public $KB_t$, returning the first forced character along with a relevant active clue whose referenced region contains that character. Table~\ref{tab:trace_example} shows the actual deduction trace produced by our agent on \texttt{3x3/puzzle\_01.json}.
+
+\begin{table}[H]
+    \centering
+    \caption{Actual deduction trace on \texttt{3x3/puzzle\_01.json} (initially revealed: \texttt{A1} = Criminal, \texttt{C3} = Innocent). Total: 7 steps, 20 SAT queries, 0 decisions, 0 backtracks.}
+    \label{tab:trace_example}
+    \renewcommand{\arraystretch}{1.15}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}cllllcX@{}}
+        \toprule
+        \textbf{Step} & \textbf{Cell} & \textbf{Character} & \textbf{Verdict} & \textbf{Active Clues} & \textbf{SAT} & \textbf{Newly Revealed Clue} \\
+        \midrule
+        1 & \texttt{B1} & Bob   & \texttt{INNOCENT} & A1, C3                     & 2 & Bob and Franz have the same status. \\
+        2 & \texttt{C1} & Clara & \texttt{INNOCENT} & A1, B1, C3                 & 2 & At most 0 criminals in column C. \\
+        3 & \texttt{C2} & Franz & \texttt{INNOCENT} & A1, B1, C1, C3             & 6 & Exactly 1 criminal in column B. \\
+        4 & \texttt{B2} & Eliza & \texttt{INNOCENT} & A1, B1, C1, C2, C3         & 4 & Exactly 1 criminal in row 2. \\
+        5 & \texttt{A2} & David & \texttt{CRIMINAL} & A1, B1, C1, B2, C2, C3     & 2 & Grace in A3 is Innocent. \\
+        6 & \texttt{A3} & Grace & \texttt{INNOCENT} & A1, B1, C1, A2, B2, C2, C3 & 2 & Exactly 1 criminal in row 3. \\
+        7 & \texttt{B3} & Henry & \texttt{CRIMINAL} & A1, B1, C1, A2, B2, C2, A3, C3 & 2 & At least 1 criminal in column B. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+% ============================================================================
+% SECTION 6: EXPERIMENTS AND ANALYSIS
+% ============================================================================
+\section{Experiments and Analysis}
+\label{sec:experiments}
+
+\subsection{Experimental Setup and Benchmark Suite}
+
+All experiments were executed in Python 3.12 on Windows using our automated benchmark suite (\texttt{experiments/runner.py}) with a per-puzzle wall-clock timeout of $20.0\,\text{s}$. Prior to benchmarking, we verified:
+\begin{itemize}[leftmargin=1.5em, itemsep=1pt]
+    \item \textbf{Unit Test Suite:} All \textbf{46/46} automated tests in \texttt{Source/tests/} (\texttt{test\_game\_engine.py}, \texttt{test\_cnf\_encoder.py}, \texttt{test\_dpll.py}, \texttt{test\_agent.py}) pass under \texttt{pytest}~\cite{pytest}.
+    \item \textbf{Uniqueness Verification:} All \textbf{12/12} benchmark puzzles pass \texttt{LogicAgent.check\_uniqueness()} both with clues alone and with initially revealed verdicts.
+\end{itemize}
+
+To evaluate scaling and stress behavior systematically, each grid size ($3\times 3$, $4\times 4$, and $5\times 5$) includes four distinct puzzle profiles:
+\begin{enumerate}[leftmargin=1.5em, itemsep=1pt]
+    \item \texttt{puzzle\_01}: Core templates only (\texttt{FACT}, \texttt{SAME}, \texttt{DIFFERENT}, \texttt{EXACTLY}, \texttt{AT\_LEAST}, \texttt{AT\_MOST}).
+    \item \texttt{puzzle\_02}: Balanced mix of core templates with 1--2 \texttt{PARITY} and \texttt{COMPARE} clues.
+    \item \texttt{puzzle\_03}: \textbf{Parity stress test} dominated by \texttt{PARITY} XOR-chain clues (7 on $3\times 3$, 15 on $4\times 4$, and 23 on $5\times 5$).
+    \item \texttt{puzzle\_04}: \textbf{Combined extension stress test} heavily using both \texttt{PARITY} and \texttt{COMPARE} clues (generating up to 4,030 CNF clauses on $5\times 5$).
+\end{enumerate}
+
+\subsection{Main Benchmark Results (Default \texttt{MOM} Heuristic)}
+
+Table~\ref{tab:main_results} reports all six required evaluation metrics across all 12 puzzles using the default \texttt{DPLL(heuristic="mom")} configuration. Every puzzle is solved completely with zero guessing in $12.22\,\text{s}$ total.
+
+\begin{table}[H]
+    \centering
+    \caption{Complete benchmark results across all 12 puzzles using the default \texttt{MOM} heuristic (timeout $= 20.0\,\text{s}$).}
+    \label{tab:main_results}
+    \renewcommand{\arraystretch}{1.18}
+    \footnotesize
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{@{}lcrrrrrrrrrc@{}}
+        \toprule
+        \textbf{Puzzle} & \textbf{Grid} & \textbf{Prim.} & \textbf{Aux.} & \textbf{Clauses} & \textbf{SAT Calls} & \textbf{Decisions} & \textbf{Props.} & \textbf{Backtracks} & \textbf{Steps} & \textbf{Runtime (s)} & \textbf{Status} \\
+        \midrule
+        \texttt{3x3/puzzle\_01.json} & $3\times 3$ & 9  & 0   & 33    & 20  & 0      & 132     & 0      & 7  & 0.00148 & SOLVED \\
+        \texttt{3x3/puzzle\_02.json} & $3\times 3$ & 9  & 8   & 77    & 14  & 0      & 182     & 0      & 7  & 0.00302 & SOLVED \\
+        \texttt{3x3/puzzle\_03.json} & $3\times 3$ & 9  & 24  & 420   & 54  & 258    & 1,681   & 141    & 7  & 0.02478 & SOLVED \\
+        \texttt{3x3/puzzle\_04.json} & $3\times 3$ & 9  & 44  & 572   & 48  & 251    & 1,528   & 139    & 7  & 0.02343 & SOLVED \\
+        \midrule
+        \texttt{4x4/puzzle\_01.json} & $4\times 4$ & 16 & 0   & 80    & 108 & 120    & 1,114   & 0      & 13 & 0.00872 & SOLVED \\
+        \texttt{4x4/puzzle\_02.json} & $4\times 4$ & 16 & 13  & 198   & 64  & 47     & 1,447   & 0      & 13 & 0.03120 & SOLVED \\
+        \texttt{4x4/puzzle\_03.json} & $4\times 4$ & 16 & 72  & 431   & 178 & 5,383  & 27,081  & 4,458  & 13 & 0.52734 & SOLVED \\
+        \texttt{4x4/puzzle\_04.json} & $4\times 4$ & 16 & 165 & 1,957 & 116 & 3,757  & 24,615  & 3,195  & 12 & 0.75863 & SOLVED \\
+        \midrule
+        \texttt{5x5/puzzle\_01.json} & $5\times 5$ & 25 & 0   & 180   & 114 & 70     & 1,989   & 0      & 21 & 0.03336 & SOLVED \\
+        \texttt{5x5/puzzle\_02.json} & $5\times 5$ & 25 & 29  & 771   & 132 & 266    & 5,908   & 20     & 20 & 0.28569 & SOLVED \\
+        \texttt{5x5/puzzle\_03.json} & $5\times 5$ & 25 & 114 & 728   & 456 & 22,544 & 104,763 & 18,117 & 21 & 3.24721 & SOLVED \\
+        \texttt{5x5/puzzle\_04.json} & $5\times 5$ & 25 & 214 & 4,030 & 384 & 23,952 & 210,191 & 21,981 & 20 & 7.27160 & SOLVED \\
+        \midrule
+        \textbf{Total / Summary} & \textbf{12/12} & --- & --- & --- & \textbf{1,688} & \textbf{56,648} & \textbf{380,631} & \textbf{48,051} & \textbf{161} & \textbf{12.2165} & \textbf{100\%} \\
+        \bottomrule
+    \end{tabular}%
+    }
+\end{table}
+
+\subsection{Comparison of Solver Heuristics on the Same Puzzle Set}
+
+To evaluate the impact of variable selection and pure literal elimination, we ran three solver configurations on the \textbf{exact same 12-puzzle suite}: (1) \texttt{MOM}, (2) \texttt{Smallest} (naive smallest unassigned index), and (3) \texttt{MOM + PLE} (MOM with pure literal elimination enabled). Table~\ref{tab:heuristic_comp} summarizes the comparative results, explicitly reporting the timeout failure encountered by \texttt{Smallest}.
+
+\begin{table}[H]
+    \centering
+    \caption{Comparison of \texttt{MOM}, \texttt{Smallest}, and \texttt{MOM + PLE} on the identical 12-puzzle set (timeout $= 20.0\,\text{s}$). Timeouts are reported rather than removed.}
+    \label{tab:heuristic_comp}
+    \renewcommand{\arraystretch}{1.18}
+    \footnotesize
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{@{}l|rrr|rrr|rrr@{}}
+        \toprule
+        & \multicolumn{3}{c|}{\textbf{MOM (Default)}} & \multicolumn{3}{c|}{\textbf{Smallest Index}} & \multicolumn{3}{c}{\textbf{MOM + Pure Literal}} \\
+        \textbf{Puzzle} & \textbf{Decisions} & \textbf{Backtracks} & \textbf{Time (s)} & \textbf{Decisions} & \textbf{Backtracks} & \textbf{Time (s)} & \textbf{Decisions} & \textbf{Backtracks} & \textbf{Time (s)} \\
+        \midrule
+        \texttt{3x3/puzzle\_01} & 0      & 0      & 0.0015 & 0       & 0       & 0.0012 & 0      & 0      & 0.0013 \\
+        \texttt{3x3/puzzle\_02} & 0      & 0      & 0.0030 & 0       & 0       & 0.0030 & 0      & 0      & 0.0032 \\
+        \texttt{3x3/puzzle\_03} & 258    & 141    & 0.0248 & 192     & 69      & 0.0275 & 258    & 141    & 0.0247 \\
+        \texttt{3x3/puzzle\_04} & 251    & 139    & 0.0234 & 186     & 67      & 0.0244 & 251    & 139    & 0.0240 \\
+        \texttt{4x4/puzzle\_01} & 120    & 0      & 0.0087 & 226     & 0       & 0.0084 & 120    & 0      & 0.0092 \\
+        \texttt{4x4/puzzle\_02} & 47     & 0      & 0.0312 & 237     & 0       & 0.0355 & 47     & 0      & 0.0281 \\
+        \texttt{4x4/puzzle\_03} & 5,383  & 4,458  & 0.5273 & 5,169   & 4,195   & 0.3954 & 5,383  & 4,458  & 0.6199 \\
+        \texttt{4x4/puzzle\_04} & 3,757  & 3,195  & 0.7586 & 1,630   & 1,107   & 0.6824 & 3,757  & 3,195  & 0.7492 \\
+        \texttt{5x5/puzzle\_01} & 70     & 0      & 0.0334 & 311     & 0       & 0.0269 & 51     & 0      & 0.0271 \\
+        \texttt{5x5/puzzle\_02} & 266    & 20     & 0.2857 & 414     & 24      & 0.2891 & 266    & 20     & 0.2848 \\
+        \texttt{5x5/puzzle\_03} & 22,544 & 18,117 & 3.2472 & \textcolor{AccentCoral}{563,772*} & \textcolor{AccentCoral}{561,130*} & \textcolor{AccentCoral}{$>20.00^*$} & 22,544 & 18,117 & 3.7280 \\
+        \texttt{5x5/puzzle\_04} & 23,952 & 21,981 & 7.2716 & 125,930 & 122,986 & 10.0952 & 23,952 & 21,981 & 7.8876 \\
+        \midrule
+        \textbf{Solved / Total} & \multicolumn{3}{c|}{\textbf{12 / 12} (12.22 s)} & \multicolumn{3}{c|}{\textbf{\textcolor{AccentCoral}{11 / 12}} ($>31.59$ s)} & \multicolumn{3}{c}{\textbf{12 / 12} (13.39 s)} \\
+        \bottomrule
+        \multicolumn{10}{l}{\scriptsize\textcolor{AccentCoral}{$^*$\texttt{TIMEOUT (>20.0s)} on \texttt{5x5/puzzle\_03.json}: \texttt{Smallest} exhausted 563,772 decisions and 561,130 backtracks before completing step 1.}}
+    \end{tabular}%
+    }
+\end{table}
+
+\subsection{Performance Visualizations}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}
+        \begin{axis}[
+            width=0.95\textwidth,
+            height=6.2cm,
+            ymode=log,
+            ylabel={Runtime (seconds, log scale)},
+            xlabel={Benchmark Puzzle},
+            symbolic x coords={3-1,3-2,3-3,3-4,4-1,4-2,4-3,4-4,5-1,5-2,5-3,5-4},
+            xtick=data,
+            xticklabels={3x3-01,3x3-02,3x3-03,3x3-04,4x4-01,4x4-02,4x4-03,4x4-04,5x5-01,5x5-02,5x5-03,5x5-04},
+            x tick label style={rotate=35, anchor=east, font=\footnotesize},
+            y tick label style={font=\footnotesize},
+            ymin=0.0008, ymax=40,
+            grid=both,
+            major grid style={gray!30},
+            minor grid style={gray!12},
+            legend style={at={(0.02,0.97)}, anchor=north west, font=\footnotesize, fill=white, draw=BorderGray},
+            mark size=2.2pt
+        ]
+            \addplot[color=PrimaryTeal, thick, mark=*] coordinates {
+                (3-1,0.00148) (3-2,0.00302) (3-3,0.02478) (3-4,0.02343)
+                (4-1,0.00872) (4-2,0.03120) (4-3,0.52734) (4-4,0.75863)
+                (5-1,0.03336) (5-2,0.28569) (5-3,3.24721) (5-4,7.27160)
+            };
+            \addlegendentry{MOM (Default)}
+
+            \addplot[color=AccentCoral, thick, dashed, mark=square*] coordinates {
+                (3-1,0.00124) (3-2,0.00304) (3-3,0.02748) (3-4,0.02438)
+                (4-1,0.00842) (4-2,0.03549) (4-3,0.39539) (4-4,0.68242)
+                (5-1,0.02692) (5-2,0.28907) (5-3,20.00009) (5-4,10.09521)
+            };
+            \addlegendentry{Smallest Index}
+
+            \addplot[color=DarkNavy, thick, dotted, mark=triangle*] coordinates {
+                (3-1,0.00133) (3-2,0.00323) (3-3,0.02465) (3-4,0.02395)
+                (4-1,0.00924) (4-2,0.02805) (4-3,0.61989) (4-4,0.74922)
+                (5-1,0.02710) (5-2,0.28478) (5-3,3.72804) (5-4,7.88758)
+            };
+            \addlegendentry{MOM + Pure Literal}
+
+            % Timeout line
+            \draw[AccentCoral!80, densely dotted, thick] (axis cs:3-1,20) -- (axis cs:5-4,20);
+            \node[font=\scriptsize\color{AccentCoral}, anchor=south west] at (axis cs:3-1,20.5) {Timeout Threshold (20.0 s)};
+        \end{axis}
+    \end{tikzpicture}
+    \caption{Runtime comparison (log scale) across all 12 benchmark puzzles. \texttt{Smallest} hits the 20.0\,s timeout on the parity-heavy stress test \texttt{5x5/puzzle\_03.json}, whereas \texttt{MOM} solves it in 3.25\,s.}
+    \label{fig:runtime_chart}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \begin{axis}[
+                width=\textwidth,
+                height=5.2cm,
+                ybar,
+                bar width=5pt,
+                ylabel={Total CNF Clauses},
+                symbolic x coords={3x3,4x4,5x5},
+                xtick=data,
+                ymin=0, ymax=4500,
+                grid=major,
+                major grid style={gray!25},
+                legend style={at={(0.03,0.97)}, anchor=north west, font=\scriptsize},
+                tick label style={font=\footnotesize},
+                label style={font=\footnotesize}
+            ]
+                \addplot[fill=SuccessGreen!80, draw=SuccessGreen] coordinates {(3x3,33) (4x4,80) (5x5,180)};
+                \addplot[fill=PrimaryTeal!80, draw=PrimaryTeal] coordinates {(3x3,77) (4x4,198) (5x5,771)};
+                \addplot[fill=WarnAmber!90, draw=orange!80!black] coordinates {(3x3,420) (4x4,431) (5x5,728)};
+                \addplot[fill=AccentCoral!85, draw=AccentCoral] coordinates {(3x3,572) (4x4,1957) (5x5,4030)};
+                \legend{Core (p01), Mixed (p02), Parity (p03), Comp.+Par. (p04)}
+            \end{axis}
+        \end{tikzpicture}
+        \caption{CNF clause growth by puzzle profile.}
+        \label{fig:clause_growth}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \begin{axis}[
+                width=\textwidth,
+                height=5.2cm,
+                ybar,
+                bar width=9pt,
+                ymode=log,
+                ylabel={Backtracks (log scale)},
+                symbolic x coords={4x4-03,4x4-04,5x5-03,5x5-04},
+                xtick=data,
+                ymin=100, ymax=1000000,
+                grid=major,
+                major grid style={gray!25},
+                legend style={at={(0.03,0.97)}, anchor=north west, font=\scriptsize},
+                tick label style={font=\footnotesize},
+                label style={font=\footnotesize}
+            ]
+                \addplot[fill=PrimaryTeal!85, draw=PrimaryTeal] coordinates {(4x4-03,4458) (4x4-04,3195) (5x5-03,18117) (5x5-04,21981)};
+                \addplot[fill=AccentCoral!85, draw=AccentCoral] coordinates {(4x4-03,4195) (4x4-04,1107) (5x5-03,561130) (5x5-04,122986)};
+                \legend{MOM, Smallest}
+            \end{axis}
+        \end{tikzpicture}
+        \caption{Backtracks on stress puzzles (MOM vs. Smallest).}
+        \label{fig:backtracks_chart}
+    \end{subfigure}
+    \caption{(a) Impact of clue extensions on CNF formula size across grid sizes. (b) Exponential reduction in backtracking achieved by \texttt{MOM} on $5\times 5$ stress puzzles.}
+    \label{fig:scaling_charts}
+\end{figure}
+
+\subsection{Observations, Failure Cases, and Limitations}
+
+\subsubsection{Key Empirical Observations}
+\begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
+    \item \textbf{Core Puzzles Are Propagation-Dominated:} On all core-template puzzles (\texttt{puzzle\_01} for $3\times 3$, $4\times 4$, and $5\times 5$), \texttt{CNFEncoder} introduces $0$ auxiliary variables, and \texttt{DPLL} solves every entailment query with \textbf{0 backtracks} in under $34\,\text{ms}$. Unit propagation alone collapses most forced verdicts.
+    \item \textbf{Why \texttt{MOM} Outperforms \texttt{Smallest} on $5\times 5$ Stress Tests:} On \texttt{5x5/puzzle\_03.json} (23 \texttt{PARITY} clues), Tseitin XOR-chains produce densely coupled ternary clauses. The \texttt{Smallest} heuristic branches sequentially on variable indices $1, 2, \dots$ without prioritizing tightly constrained clauses, triggering a combinatorial explosion of 561,130 backtracks and a $20.0\,\text{s}$ timeout. In contrast, \texttt{MOM} focuses on variables occurring most frequently in the shortest clauses, keeping backtracks to 18,117 ($3.25\,\text{s}$). Similarly, on \texttt{5x5/puzzle\_04.json}, \texttt{MOM} cuts backtracks by $5.6\times$ (21,981 vs.\ 122,986).
+    \item \textbf{Why Pure Literal Elimination Adds Slight Overhead:} Enabling pure literal elimination (\texttt{MOM + PLE}) solved 12/12 puzzles with virtually identical decisions (56,629 vs.\ 56,648) and identical backtracks (48,051), but increased total runtime from $12.22\,\text{s}$ to $13.39\,\text{s}$ ($+9.6\%$). This occurs because \texttt{SAME}, \texttt{DIFFERENT}, \texttt{EXACTLY}, and Tseitin \texttt{PARITY} clauses are \emph{polarity-balanced}: variables appear both positively and negatively, so pure literals rarely arise while polarity scanning adds per-node overhead.
+    \item \textbf{Clause Growth from \texttt{COMPARE}:} As seen in Figure~\ref{fig:clause_growth}, \texttt{5x5/puzzle\_04.json} (5 \texttt{COMPARE} + 14 \texttt{PARITY} + 6 \texttt{EXACTLY} clues) generates 214 auxiliary variables and 4,030 clauses, making per-call clause simplification the dominant runtime cost ($7.27\,\text{s}$).
+\end{enumerate}
+
+\subsubsection{Failure Cases and Edge-Case Handling}
+\begin{itemize}[leftmargin=1.5em, itemsep=2pt]
+    \item \textbf{Solver Timeout (\texttt{Smallest} on \texttt{5x5/puzzle\_03.json}):} Reported explicitly in Table~\ref{tab:heuristic_comp}. Our runner catches \texttt{TimeoutError} cleanly and preserves partial counters (186 SAT calls, 563,772 decisions, 0 completed deduction steps) rather than discarding the failed run.
+    \item \textbf{Ambiguous / Under-Constrained Puzzles (Deadlock):} Verified in \texttt{test\_agent.py}: when revealed clues do not logically force any unresolved cell, \texttt{LogicAgent} halts gracefully with terminal state \texttt{UNKNOWN} rather than guessing.
+    \item \textbf{Contradictory Clues (\texttt{INCONSISTENT}):} Verified in \texttt{test\_agent.py} and \texttt{test\_game\_engine.py}: if contradictory clues are loaded, \texttt{EntailmentChecker} detects that both $KB_t \land \neg C_i$ and $KB_t \land C_i$ are \texttt{UNSAT} and immediately reports \texttt{INCONSISTENT}.
+\end{itemize}
+
+\subsubsection{Current Limitations}
+\begin{itemize}[leftmargin=1.5em, itemsep=2pt]
+    \item \textbf{No CDCL or Two-Watched Literals:} Our DPLL solver copies and simplifies clause lists at each branch and lacks conflict-driven clause learning (CDCL), non-chronological backjumping, and incremental clause reuse across consecutive entailment queries.
+    \item \textbf{Combinatorial Scaling for Larger Grids ($N \ge 6$):} Direct combinatorial encoding of \texttt{EXACTLY}$(k, R)$ scales as $\binom{|R|}{k+1} + \binom{|R|}{|R|-k+1}$, and \texttt{COMPARE} enumerates $O(|R_A| \cdot |R_B|)$ count pairs. For larger regions, sequential counter encodings~\cite{sinz2005} or sorting networks would be required.
+    \item \textbf{Redundant SAT Queries per Step:} Scanning unresolved cells performs up to $2$ SAT calls per candidate; caching the satisfying models returned by \texttt{SAT} calls could immediately rule out forced verdicts for other cells that already took both \texttt{True} and \texttt{False} values across witnessed models.
+\end{itemize}
+
+% ============================================================================
+% SECTION 7: CONCLUSION
+% ============================================================================
+\section{Conclusion}
+
+We successfully designed, implemented, and evaluated a complete no-guess \textbf{Griductive Solver} grounded in propositional logic, automatic CNF encoding, and DPLL SAT solving. The system enforces a strict architectural firewall between \texttt{GameEngine} and \texttt{LogicAgent}, supports all six core clue templates alongside \texttt{PARITY} and \texttt{COMPARE} extensions, and provides an interactive Flask Web GUI with visual clue highlighting, hints, and automated deduction traces.
+
+Across our 12-puzzle benchmark spanning $3\times 3$, $4\times 4$, and $5\times 5$ grids, the \texttt{MOM}-guided DPLL agent solved \textbf{12/12} puzzles with zero guessing in $12.22\,\text{s}$ total and verified solution uniqueness for every puzzle. Comparative benchmarks demonstrated why heuristic variable selection (\texttt{MOM}) is critical on XOR-heavy $5\times 5$ stress cases where naive smallest-index branching times out, and why pure literal elimination offers minimal gain on polarity-balanced encodings. Future work includes adding model-caching to cut redundant entailment calls, adopting Sinz sequential counters for larger grids, and upgrading DPLL with watched literals and CDCL.
+
+% ============================================================================
+% SECTION 8: REFERENCES
+% ============================================================================
+\begin{thebibliography}{9}
+
+\bibitem{dpll1962}
+M.~Davis, G.~Logemann, and D.~Loveland,
+``A Machine Program for Theorem-Proving,''
+\textit{Communications of the ACM}, vol.~5, no.~7, pp.~394--397, 1962.
+
+\bibitem{russell2020}
+S.~Russell and P.~Norvig,
+\textit{Artificial Intelligence: A Modern Approach}, 4th ed.
+Pearson, 2020, ch.~7 (Logical Agents).
+
+\bibitem{tseitin1983}
+G.~S.~Tseitin,
+``On the Complexity of Derivation in Propositional Calculus,''
+in \textit{Automation of Reasoning: Classical Papers on Computational Logic}, vol.~2, pp.~466--483, Springer, 1983.
+
+\bibitem{sinz2005}
+C.~Sinz,
+``Towards an Optimal CNF Encoding of Boolean Cardinality Constraints,''
+in \textit{Principles and Practice of Constraint Programming (CP 2005)}, LNCS vol.~3709, pp.~827--831, Springer, 2005.
+
+\bibitem{biere2009}
+A.~Biere, M.~Heule, H.~van Maaren, and T.~Walsh, Eds.,
+\textit{Handbook of Satisfiability}, Frontiers in Artificial Intelligence and Applications, vol.~185.
+IOS Press, 2009.
+
+\bibitem{griductive}
+Griductive Official Game and How-To-Play Guide,
+Available: \url{https://www.griductive.com/}.
+
+\bibitem{flask}
+Pallets Projects, \textit{Flask Web Framework Documentation (v3.x)},
+Available: \url{https://flask.palletsprojects.com/}.
+
+\bibitem{pytest}
+H.~Krekel et al., \textit{pytest: Full-Featured Python Testing Tool},
+Available: \url{https://docs.pytest.org/}.
+
+\end{thebibliography}
+
+% ============================================================================
+% APPENDIX A: GENERATIVE AI USAGE
+% ============================================================================
+\appendix
+\section{Generative AI (LLM) Usage and Prompt Log}
+
+In accordance with Section 4.6 and Section 6 of the project specification, our team used Generative AI tools transparently as coding, debugging, and writing assistants while ensuring that all team members understand, verify, and own every algorithm and line of code. Table~\ref{tab:ai_log} summarizes how LLMs were used and lists representative prompts.
+
+\begin{table}[H]
+    \centering
+    \caption{Summary of Generative AI (LLM) usage and representative prompts.}
+    \label{tab:ai_log}
+    \renewcommand{\arraystretch}{1.22}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}llXX@{}}
+        \toprule
+        \textbf{Phase} & \textbf{Tool} & \textbf{Purpose \& Human Verification} & \textbf{Representative Prompt} \\
+        \midrule
+        Project Scaffolding & GitHub Copilot / ChatGPT &
+        Drafted modular directory layout, docstrings, and Flask boilerplate; manually reviewed and refined interface contracts. &
+        \textit{``Design a clean Python package structure separating GameEngine, CNFEncoder, DPLL, LogicAgent, and a Flask GUI with strict public-state isolation.''} \\
+        \midrule
+        CNF Extensions & ChatGPT / Gemini &
+        Checked Tseitin XOR-chain clause signs for \texttt{PARITY} and selector-variable logic for \texttt{COMPARE}; verified against \texttt{SemanticEvaluator} via unit tests. &
+        \textit{``Verify the 4-clause Tseitin CNF expansion of $a \leftrightarrow (u \oplus v)$ and suggest a clean way to encode count comparisons between two small regions.''} \\
+        \midrule
+        Debugging \& Tests & Gemini / Copilot &
+        Helped design edge-case unit tests (deadlock, inconsistent KB, uniqueness with auxiliary variables) and diagnose blocking-clause bug on auxiliary variables. &
+        \textit{``Why does check\_uniqueness report False on puzzles with COMPARE clues when the blocking clause includes auxiliary selector variables?''} \\
+        \midrule
+        Report Formatting & Gemini (Antigravity) &
+        Structured this LaTeX report, formatted mathematical derivations, and generated vector TikZ/PGFPlots figures from our actual \texttt{runner.py} benchmark outputs. &
+        \textit{``Construct a cohesive LaTeX report strictly following the CSC14003 Project 2 PDF guidelines using our codebase and benchmark metrics.''} \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\end{document}

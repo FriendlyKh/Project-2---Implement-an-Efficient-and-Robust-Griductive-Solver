@@ -1,0 +1,50 @@
+\section{Project Planning and Task Distribution}
+
+\subsection{Team Responsibilities and Contribution Evaluation}
+
+Our team consists of four members. We divided the 100-point rubric into four decoupled technical areas connected by clean interface contracts, allowing parallel development and independent unit testing throughout the three-week schedule.
+
+Per Section 4.6 of the project specification, each member's individual score is computed fairly from the group score using:
+\begin{equation}
+    \text{Individual Score} = \text{Group Score} \times \text{Completion Percentage}.
+\end{equation}
+
+Table~\ref{tab:task_dist} documents each member's assigned modules, specific responsibilities, and agreed completion percentage after peer review.
+
+\begin{table}[H]
+    \centering
+    \caption{Project planning, task distribution, and individual contribution percentages.}
+    \label{tab:task_dist}
+    \renewcommand{\arraystretch}{1.2}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}llXcc@{}}
+        \toprule
+        \textbf{Member} & \textbf{Student ID} & \textbf{Assigned Modules \& Responsibilities} & \textbf{Rubric Weight} & \textbf{Completion} \\
+        \midrule
+        \textbf{Nguyen Dinh Ngoc Khoa} \newline (Member 1) & \texttt{25122075} &
+        Data models (\texttt{models/}), authoritative \texttt{GameEngine} with strict public-state firewall (\texttt{engine/}), Flask Web GUI with card flipping and clue highlighting (\texttt{gui/}), project scaffold, and demonstration video production. &
+        20 pts + Shared Report & \textbf{100\%} \\
+        \midrule
+        \textbf{Le Quang Minh} \newline (Member 2) & \texttt{25122052} &
+        Deterministic \texttt{VariableMap}, automatic \texttt{CNFEncoder} for 6 core templates + 2 extensions (\texttt{PARITY}, \texttt{COMPARE}), monotonic \texttt{KnowledgeBase}, direct \texttt{SemanticEvaluator} (\texttt{logic/}), CLI entry point (\texttt{main.py}), and CNF derivations. &
+        17.5 pts + Shared Report & \textbf{100\%} \\
+        \midrule
+        \textbf{Bui Quang Minh} \newline (Member 3) & \texttt{[Add Later]} &
+        From-scratch \texttt{DPLL} SAT solver with unit propagation, MOM/smallest heuristics, optional pure literal elimination, and \texttt{SolverStats} (\texttt{solver/}); automated benchmark runner (\texttt{experiments/}) and experimental evaluation. &
+        20 pts + Shared Report & \textbf{100\%} \\
+        \midrule
+        \textbf{Pham Minh Nhat} \newline (Member 4) & \texttt{[Add Later]} &
+        Proof-by-refutation \texttt{EntailmentChecker}, autonomous no-guess \texttt{LogicAgent}, \texttt{DeductionTrace}, deductive \texttt{HintProvider}, full clue-set uniqueness check (\texttt{agent/}), integration debugging, and algorithm analysis. &
+        27.5 pts + Shared Report & \textbf{100\%} \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Development Workflow and Verification}
+
+We coordinated development via GitHub feature branches and pull requests following a three-week schedule:
+\begin{itemize}[leftmargin=1.5em, itemsep=2pt]
+    \item \textbf{Week 1 (Design \& Contracts):} Defined JSON puzzle schemas, class interfaces, and mockable boundaries so \texttt{DPLL} could be tested on raw DIMACS clauses while \texttt{CNFEncoder} was verified against \texttt{SemanticEvaluator}.
+    \item \textbf{Week 2 (Core Implementation):} Completed \texttt{GameEngine}, \texttt{CNFEncoder} (including \texttt{PARITY} and \texttt{COMPARE}), \texttt{DPLL}, \texttt{EntailmentChecker}, \texttt{LogicAgent}, and the Flask Web GUI.
+    \item \textbf{Week 3 (Integration, Testing \& Benchmarking):} Expanded the puzzle suite to 12 puzzles across $3\times 3$, $4\times 4$, and $5\times 5$ grids, verified all \textbf{46 unit tests} (\texttt{pytest Source/tests/}), ran heuristic benchmarks, and compiled the final report and demo video.
+\end{itemize}

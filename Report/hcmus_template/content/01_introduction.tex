@@ -1,0 +1,57 @@
+\section{Introduction}
+
+\textbf{Griductive}~\cite{griductive} is a grid-based logical deduction game played on an $N \times N$ board where each cell represents a character whose hidden status is either \texttt{CRIMINAL} or \texttt{INNOCENT}. A few cards are face-up initially, revealing both their true statuses and true structured clues. Every time a player proves the status of an unrevealed character, that card flips face-up and exposes a new clue. Unlike trial-and-error puzzle games, Griductive enforces a strict \textbf{no-guessing} rule: a verdict is accepted if and only if it follows as a logical consequence of the currently revealed information.
+
+In this project, we design and implement a complete, modular Python system that:
+\begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
+    \item Reimplements Griductive with a Flask-based interactive Web GUI supporting card flipping, clue-region visual highlighting, verdict validation (\texttt{ACCEPTED}, \texttt{NOT\_PROVABLE}, \texttt{CONTRADICTED}), hints, and step-by-step or full auto-solving.
+    \item Automatically translates structured clues---covering all six core templates plus two distinct extensions (\texttt{PARITY} and \texttt{COMPARE})---into Conjunctive Normal Form (CNF) without any hand-written puzzle formulas, accompanied by direct semantic evaluators.
+    \item Implements a from-scratch \textbf{Davis--Putnam--Logemann--Loveland (DPLL)} SAT solver with unit propagation, conflict detection, deterministic variable selection (MOM and smallest-index heuristics), optional pure literal elimination, backtracking, and full instrumentation.
+    \item Builds an autonomous \textbf{Deductive Logic Agent} using proof-by-refutation entailment queries, strict GameEngine--LogicAgent state isolation, deduction trace logging, and blocking-clause uniqueness verification.
+    \item Benchmarks the complete system across a 12-puzzle suite ($3 \times 3$, $4 \times 4$, and $5 \times 5$ stress tests) and compares solver heuristics on the exact same puzzle set.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \resizebox{\textwidth}{!}{%
+    \begin{tikzpicture}[
+        node distance=0.8cm and 1.1cm,
+        box/.style={rectangle, draw=DarkNavy, thick, rounded corners=3pt, fill=white, minimum width=3.1cm, minimum height=0.85cm, align=center, font=\small},
+        subbox/.style={rectangle, draw=PrimaryTeal, thick, rounded corners=3pt, fill=SoftBg, minimum width=2.9cm, minimum height=0.8cm, align=center, font=\footnotesize},
+        arrow/.style={-{Stealth[length=2.5mm]}, thick, color=DarkNavy}
+    ]
+        % Game Engine Group
+        \node[box] (puzzle) {\textbf{Puzzle Model}\\{\scriptsize Grid, Hidden Statuses, Clues}};
+        \node[box, below=0.65cm of puzzle] (engine) {\textbf{GameEngine}\\{\scriptsize Verdict Validator \& State}};
+
+        % Firewall
+        \node[rectangle, draw=AccentCoral, very thick, dashed, rounded corners=4pt, fill=AccentCoral!8, minimum width=3.2cm, minimum height=1.2cm, align=center, font=\small, right=1.2cm of engine] (firewall) {\textbf{\color{AccentCoral}Public API Firewall}\\{\scriptsize Revealed Clues \&}\\{\scriptsize Proven Verdicts Only}};
+
+        % Logic Agent Group
+        \node[subbox, right=1.2cm of firewall, yshift=1.2cm] (kb) {\textbf{KnowledgeBase ($KB_t$)}\\{\scriptsize CNFEncoder + VariableMap}};
+        \node[subbox, below=0.55cm of kb] (entail) {\textbf{EntailmentChecker}\\{\scriptsize $KB_t \land \neg C_i$ / $KB_t \land C_i$}};
+        \node[subbox, below=0.55cm of entail] (dpll) {\textbf{DPLL SAT Solver}\\{\scriptsize Unit Prop + Backtrack}};
+
+        % GUI
+        \node[box, above=0.8cm of firewall] (gui) {\textbf{Flask Web GUI}\\{\scriptsize Board, Highlight, Hint, Auto}};
+
+        % Containers
+        \begin{scope}[on background layer]
+            \node[draw=DarkNavy!50, fill=DarkNavy!4, rounded corners=5pt, inner sep=8pt, fit=(puzzle)(engine), label={[font=\footnotesize\bfseries\color{DarkNavy}]above:Authoritative Layer}] {};
+            \node[draw=PrimaryTeal!60, fill=PrimaryTeal!5, rounded corners=5pt, inner sep=8pt, fit=(kb)(entail)(dpll), label={[font=\footnotesize\bfseries\color{PrimaryTeal}]above:LogicAgent Layer}] {};
+        \end{scope}
+
+        % Arrows
+        \draw[arrow] (puzzle) -- (engine);
+        \draw[arrow] (engine) -- node[above, font=\scriptsize] {public view} (firewall);
+        \draw[arrow] (firewall) |- (kb);
+        \draw[arrow] (kb) -- (entail);
+        \draw[arrow] (entail) edge[<->] (dpll);
+        \draw[arrow, color=AccentCoral] (entail.west) -- ++(-0.55,0) |- node[below, pos=0.75, font=\scriptsize, color=AccentCoral] {forced verdict} (engine.south east);
+        \draw[arrow, dashed] (gui) -- (firewall);
+        \draw[arrow, dashed] (gui.west) -| (engine.north east);
+    \end{tikzpicture}%
+    }
+    \caption{High-level system architecture showing the strict firewall between \texttt{GameEngine} (authoritative ground truth) and \texttt{LogicAgent} (purely deductive reasoning over public state).}
+    \label{fig:architecture}
+\end{figure}

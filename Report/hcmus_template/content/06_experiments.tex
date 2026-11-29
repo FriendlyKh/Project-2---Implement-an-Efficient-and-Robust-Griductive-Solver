@@ -1,0 +1,229 @@
+\section{Experiments and Analysis}
+\label{sec:experiments}
+
+\subsection{Experimental Setup and Benchmark Suite}
+
+All experiments were executed in Python 3.12 on Windows using our automated benchmark suite (\texttt{experiments/runner.py}) with a per-puzzle wall-clock timeout of $20.0\,\text{s}$. Prior to benchmarking, we verified:
+\begin{itemize}[leftmargin=1.5em, itemsep=1pt]
+    \item \textbf{Unit Test Suite:} All \textbf{46/46} automated tests in \texttt{Source/tests/} (\texttt{test\_game\_engine.py}, \texttt{test\_cnf\_encoder.py}, \texttt{test\_dpll.py}, \texttt{test\_agent.py}) pass under \texttt{pytest}~\cite{pytest}.
+    \item \textbf{Uniqueness Verification:} All \textbf{12/12} benchmark puzzles pass \texttt{LogicAgent.check\_uniqueness()} both with clues alone and with initially revealed verdicts.
+\end{itemize}
+
+To evaluate scaling and stress behavior systematically, each grid size ($3\times 3$, $4\times 4$, and $5\times 5$) includes four distinct puzzle profiles:
+\begin{enumerate}[leftmargin=1.5em, itemsep=1pt]
+    \item \texttt{puzzle\_01}: Core templates only (\texttt{FACT}, \texttt{SAME}, \texttt{DIFFERENT}, \texttt{EXACTLY}, \texttt{AT\_LEAST}, \texttt{AT\_MOST}).
+    \item \texttt{puzzle\_02}: Balanced mix of core templates with 1--2 \texttt{PARITY} and \texttt{COMPARE} clues.
+    \item \texttt{puzzle\_03}: \textbf{Parity stress test} dominated by \texttt{PARITY} XOR-chain clues (7 on $3\times 3$, 15 on $4\times 4$, and 23 on $5\times 5$).
+    \item \texttt{puzzle\_04}: \textbf{Combined extension stress test} heavily using both \texttt{PARITY} and \texttt{COMPARE} clues (generating up to 4,030 CNF clauses on $5\times 5$).
+\end{enumerate}
+
+\subsection{Main Benchmark Results (Default \texttt{MOM} Heuristic)}
+
+Table~\ref{tab:main_results} reports all six required evaluation metrics across all 12 puzzles using the default \texttt{DPLL(heuristic="mom")} configuration. Every puzzle is solved completely with zero guessing in $12.22\,\text{s}$ total.
+
+\begin{table}[H]
+    \centering
+    \caption{Complete benchmark results across all 12 puzzles using the default \texttt{MOM} heuristic (timeout $= 20.0\,\text{s}$).}
+    \label{tab:main_results}
+    \renewcommand{\arraystretch}{1.18}
+    \footnotesize
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{@{}lcrrrrrrrrrc@{}}
+        \toprule
+        \textbf{Puzzle} & \textbf{Grid} & \textbf{Prim.} & \textbf{Aux.} & \textbf{Clauses} & \textbf{SAT Calls} & \textbf{Decisions} & \textbf{Props.} & \textbf{Backtracks} & \textbf{Steps} & \textbf{Runtime (s)} & \textbf{Status} \\
+        \midrule
+        \texttt{3x3/puzzle\_01.json} & $3\times 3$ & 9  & 0   & 33    & 20  & 0      & 132     & 0      & 7  & 0.00148 & SOLVED \\
+        \texttt{3x3/puzzle\_02.json} & $3\times 3$ & 9  & 8   & 77    & 14  & 0      & 182     & 0      & 7  & 0.00302 & SOLVED \\
+        \texttt{3x3/puzzle\_03.json} & $3\times 3$ & 9  & 24  & 420   & 54  & 258    & 1,681   & 141    & 7  & 0.02478 & SOLVED \\
+        \texttt{3x3/puzzle\_04.json} & $3\times 3$ & 9  & 44  & 572   & 48  & 251    & 1,528   & 139    & 7  & 0.02343 & SOLVED \\
+        \midrule
+        \texttt{4x4/puzzle\_01.json} & $4\times 4$ & 16 & 0   & 80    & 108 & 120    & 1,114   & 0      & 13 & 0.00872 & SOLVED \\
+        \texttt{4x4/puzzle\_02.json} & $4\times 4$ & 16 & 13  & 198   & 64  & 47     & 1,447   & 0      & 13 & 0.03120 & SOLVED \\
+        \texttt{4x4/puzzle\_03.json} & $4\times 4$ & 16 & 72  & 431   & 178 & 5,383  & 27,081  & 4,458  & 13 & 0.52734 & SOLVED \\
+        \texttt{4x4/puzzle\_04.json} & $4\times 4$ & 16 & 165 & 1,957 & 116 & 3,757  & 24,615  & 3,195  & 12 & 0.75863 & SOLVED \\
+        \midrule
+        \texttt{5x5/puzzle\_01.json} & $5\times 5$ & 25 & 0   & 180   & 114 & 70     & 1,989   & 0      & 21 & 0.03336 & SOLVED \\
+        \texttt{5x5/puzzle\_02.json} & $5\times 5$ & 25 & 29  & 771   & 132 & 266    & 5,908   & 20     & 20 & 0.28569 & SOLVED \\
+        \texttt{5x5/puzzle\_03.json} & $5\times 5$ & 25 & 114 & 728   & 456 & 22,544 & 104,763 & 18,117 & 21 & 3.24721 & SOLVED \\
+        \texttt{5x5/puzzle\_04.json} & $5\times 5$ & 25 & 214 & 4,030 & 384 & 23,952 & 210,191 & 21,981 & 20 & 7.27160 & SOLVED \\
+        \midrule
+        \textbf{Total / Summary} & \textbf{12/12} & --- & --- & --- & \textbf{1,688} & \textbf{56,648} & \textbf{380,631} & \textbf{48,051} & \textbf{161} & \textbf{12.2165} & \textbf{100\%} \\
+        \bottomrule
+    \end{tabular}%
+    }
+\end{table}
+
+\subsection{Comparison of Solver Heuristics on the Same Puzzle Set}
+
+To evaluate the impact of variable selection and pure literal elimination, we ran three solver configurations on the \textbf{exact same 12-puzzle suite}: (1) \texttt{MOM}, (2) \texttt{Smallest} (naive smallest unassigned index), and (3) \texttt{MOM + PLE} (MOM with pure literal elimination enabled). Table~\ref{tab:heuristic_comp} summarizes the comparative results, explicitly reporting the timeout failure encountered by \texttt{Smallest}.
+
+\begin{table}[H]
+    \centering
+    \caption{Comparison of \texttt{MOM}, \texttt{Smallest}, and \texttt{MOM + PLE} on the identical 12-puzzle set (timeout $= 20.0\,\text{s}$). Timeouts are reported rather than removed.}
+    \label{tab:heuristic_comp}
+    \renewcommand{\arraystretch}{1.18}
+    \footnotesize
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{@{}l|rrr|rrr|rrr@{}}
+        \toprule
+        & \multicolumn{3}{c|}{\textbf{MOM (Default)}} & \multicolumn{3}{c|}{\textbf{Smallest Index}} & \multicolumn{3}{c}{\textbf{MOM + Pure Literal}} \\
+        \textbf{Puzzle} & \textbf{Decisions} & \textbf{Backtracks} & \textbf{Time (s)} & \textbf{Decisions} & \textbf{Backtracks} & \textbf{Time (s)} & \textbf{Decisions} & \textbf{Backtracks} & \textbf{Time (s)} \\
+        \midrule
+        \texttt{3x3/puzzle\_01} & 0      & 0      & 0.0015 & 0       & 0       & 0.0012 & 0      & 0      & 0.0013 \\
+        \texttt{3x3/puzzle\_02} & 0      & 0      & 0.0030 & 0       & 0       & 0.0030 & 0      & 0      & 0.0032 \\
+        \texttt{3x3/puzzle\_03} & 258    & 141    & 0.0248 & 192     & 69      & 0.0275 & 258    & 141    & 0.0247 \\
+        \texttt{3x3/puzzle\_04} & 251    & 139    & 0.0234 & 186     & 67      & 0.0244 & 251    & 139    & 0.0240 \\
+        \texttt{4x4/puzzle\_01} & 120    & 0      & 0.0087 & 226     & 0       & 0.0084 & 120    & 0      & 0.0092 \\
+        \texttt{4x4/puzzle\_02} & 47     & 0      & 0.0312 & 237     & 0       & 0.0355 & 47     & 0      & 0.0281 \\
+        \texttt{4x4/puzzle\_03} & 5,383  & 4,458  & 0.5273 & 5,169   & 4,195   & 0.3954 & 5,383  & 4,458  & 0.6199 \\
+        \texttt{4x4/puzzle\_04} & 3,757  & 3,195  & 0.7586 & 1,630   & 1,107   & 0.6824 & 3,757  & 3,195  & 0.7492 \\
+        \texttt{5x5/puzzle\_01} & 70     & 0      & 0.0334 & 311     & 0       & 0.0269 & 51     & 0      & 0.0271 \\
+        \texttt{5x5/puzzle\_02} & 266    & 20     & 0.2857 & 414     & 24      & 0.2891 & 266    & 20     & 0.2848 \\
+        \texttt{5x5/puzzle\_03} & 22,544 & 18,117 & 3.2472 & \textcolor{AccentCoral}{563,772*} & \textcolor{AccentCoral}{561,130*} & \textcolor{AccentCoral}{$>20.00^*$} & 22,544 & 18,117 & 3.7280 \\
+        \texttt{5x5/puzzle\_04} & 23,952 & 21,981 & 7.2716 & 125,930 & 122,986 & 10.0952 & 23,952 & 21,981 & 7.8876 \\
+        \midrule
+        \textbf{Solved / Total} & \multicolumn{3}{c|}{\textbf{12 / 12} (12.22 s)} & \multicolumn{3}{c|}{\textbf{\textcolor{AccentCoral}{11 / 12}} ($>31.59$ s)} & \multicolumn{3}{c}{\textbf{12 / 12} (13.39 s)} \\
+        \bottomrule
+        \multicolumn{10}{l}{\scriptsize\textcolor{AccentCoral}{$^*$\texttt{TIMEOUT (>20.0s)} on \texttt{5x5/puzzle\_03.json}: \texttt{Smallest} exhausted 563,772 decisions and 561,130 backtracks before completing step 1.}}
+    \end{tabular}%
+    }
+\end{table}
+
+\subsection{Performance Visualizations}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}
+        \begin{axis}[
+            width=0.95\textwidth,
+            height=6.0cm,
+            ymode=log,
+            ylabel={Runtime (seconds, log scale)},
+            xlabel={Benchmark Puzzle},
+            symbolic x coords={3-1,3-2,3-3,3-4,4-1,4-2,4-3,4-4,5-1,5-2,5-3,5-4},
+            xtick=data,
+            xticklabels={3x3-01,3x3-02,3x3-03,3x3-04,4x4-01,4x4-02,4x4-03,4x4-04,5x5-01,5x5-02,5x5-03,5x5-04},
+            x tick label style={rotate=35, anchor=east, font=\footnotesize},
+            y tick label style={font=\footnotesize},
+            ymin=0.0008, ymax=40,
+            grid=both,
+            major grid style={gray!30},
+            minor grid style={gray!12},
+            legend style={at={(0.02,0.97)}, anchor=north west, font=\footnotesize, fill=white, draw=BorderGray},
+            mark size=2.2pt
+        ]
+            \addplot[color=PrimaryTeal, thick, mark=*] coordinates {
+                (3-1,0.00148) (3-2,0.00302) (3-3,0.02478) (3-4,0.02343)
+                (4-1,0.00872) (4-2,0.03120) (4-3,0.52734) (4-4,0.75863)
+                (5-1,0.03336) (5-2,0.28569) (5-3,3.24721) (5-4,7.27160)
+            };
+            \addlegendentry{MOM (Default)}
+
+            \addplot[color=AccentCoral, thick, dashed, mark=square*] coordinates {
+                (3-1,0.00124) (3-2,0.00304) (3-3,0.02748) (3-4,0.02438)
+                (4-1,0.00842) (4-2,0.03549) (4-3,0.39539) (4-4,0.68242)
+                (5-1,0.02692) (5-2,0.28907) (5-3,20.00009) (5-4,10.09521)
+            };
+            \addlegendentry{Smallest Index}
+
+            \addplot[color=DarkNavy, thick, dotted, mark=triangle*] coordinates {
+                (3-1,0.00133) (3-2,0.00323) (3-3,0.02465) (3-4,0.02395)
+                (4-1,0.00924) (4-2,0.02805) (4-3,0.61989) (4-4,0.74922)
+                (5-1,0.02710) (5-2,0.28478) (5-3,3.72804) (5-4,7.88758)
+            };
+            \addlegendentry{MOM + Pure Literal}
+
+            % Timeout line
+            \draw[AccentCoral!80, densely dotted, thick] (axis cs:3-1,20) -- (axis cs:5-4,20);
+            \node[font=\scriptsize\color{AccentCoral}, anchor=south west] at (axis cs:3-1,20.5) {Timeout Threshold (20.0 s)};
+        \end{axis}
+    \end{tikzpicture}
+    \caption{Runtime comparison (log scale) across all 12 benchmark puzzles. \texttt{Smallest} hits the 20.0\,s timeout on the parity-heavy stress test \texttt{5x5/puzzle\_03.json}, whereas \texttt{MOM} solves it in 3.25\,s.}
+    \label{fig:runtime_chart}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \begin{axis}[
+                width=\textwidth,
+                height=5.2cm,
+                ybar,
+                bar width=5pt,
+                ylabel={Total CNF Clauses},
+                symbolic x coords={3x3,4x4,5x5},
+                xtick=data,
+                ymin=0, ymax=4500,
+                grid=major,
+                major grid style={gray!25},
+                legend style={at={(0.03,0.97)}, anchor=north west, font=\scriptsize},
+                tick label style={font=\footnotesize},
+                label style={font=\footnotesize}
+            ]
+                \addplot[fill=SuccessGreen!80, draw=SuccessGreen] coordinates {(3x3,33) (4x4,80) (5x5,180)};
+                \addplot[fill=PrimaryTeal!80, draw=PrimaryTeal] coordinates {(3x3,77) (4x4,198) (5x5,771)};
+                \addplot[fill=WarnAmber!90, draw=orange!80!black] coordinates {(3x3,420) (4x4,431) (5x5,728)};
+                \addplot[fill=AccentCoral!85, draw=AccentCoral] coordinates {(3x3,572) (4x4,1957) (5x5,4030)};
+                \legend{Core (p01), Mixed (p02), Parity (p03), Comp.+Par. (p04)}
+            \end{axis}
+        \end{tikzpicture}
+        \caption{CNF clause growth by puzzle profile.}
+        \label{fig:clause_growth}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \begin{tikzpicture}
+            \begin{axis}[
+                width=\textwidth,
+                height=5.2cm,
+                ybar,
+                bar width=9pt,
+                ymode=log,
+                ylabel={Backtracks (log scale)},
+                symbolic x coords={4x4-03,4x4-04,5x5-03,5x5-04},
+                xtick=data,
+                ymin=100, ymax=1000000,
+                grid=major,
+                major grid style={gray!25},
+                legend style={at={(0.03,0.97)}, anchor=north west, font=\scriptsize},
+                tick label style={font=\footnotesize},
+                label style={font=\footnotesize}
+            ]
+                \addplot[fill=PrimaryTeal!85, draw=PrimaryTeal] coordinates {(4x4-03,4458) (4x4-04,3195) (5x5-03,18117) (5x5-04,21981)};
+                \addplot[fill=AccentCoral!85, draw=AccentCoral] coordinates {(4x4-03,4195) (4x4-04,1107) (5x5-03,561130) (5x5-04,122986)};
+                \legend{MOM, Smallest}
+            \end{axis}
+        \end{tikzpicture}
+        \caption{Backtracks on stress puzzles (MOM vs. Smallest).}
+        \label{fig:backtracks_chart}
+    \end{subfigure}
+    \caption{(a) Impact of clue extensions on CNF formula size across grid sizes. (b) Exponential reduction in backtracking achieved by \texttt{MOM} on $5\times 5$ stress puzzles.}
+    \label{fig:scaling_charts}
+\end{figure}
+
+\subsection{Observations, Failure Cases, and Limitations}
+
+\subsubsection{Key Empirical Observations}
+\begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
+    \item \textbf{Core Puzzles Are Propagation-Dominated:} On all core-template puzzles (\texttt{puzzle\_01} for $3\times 3$, $4\times 4$, and $5\times 5$), \texttt{CNFEncoder} introduces $0$ auxiliary variables, and \texttt{DPLL} solves every entailment query with \textbf{0 backtracks} in under $34\,\text{ms}$. Unit propagation alone collapses most forced verdicts.
+    \item \textbf{Why \texttt{MOM} Outperforms \texttt{Smallest} on $5\times 5$ Stress Tests:} On \texttt{5x5/puzzle\_03.json} (23 \texttt{PARITY} clues), Tseitin XOR-chains produce densely coupled ternary clauses. The \texttt{Smallest} heuristic branches sequentially on variable indices $1, 2, \dots$ without prioritizing tightly constrained clauses, triggering a combinatorial explosion of 561,130 backtracks and a $20.0\,\text{s}$ timeout. In contrast, \texttt{MOM} focuses on variables occurring most frequently in the shortest clauses, keeping backtracks to 18,117 ($3.25\,\text{s}$). Similarly, on \texttt{5x5/puzzle\_04.json}, \texttt{MOM} cuts backtracks by $5.6\times$ (21,981 vs.\ 122,986).
+    \item \textbf{Why Pure Literal Elimination Adds Slight Overhead:} Enabling pure literal elimination (\texttt{MOM + PLE}) solved 12/12 puzzles with virtually identical decisions (56,629 vs.\ 56,648) and identical backtracks (48,051), but increased total runtime from $12.22\,\text{s}$ to $13.39\,\text{s}$ ($+9.6\%$). This occurs because \texttt{SAME}, \texttt{DIFFERENT}, \texttt{EXACTLY}, and Tseitin \texttt{PARITY} clauses are \emph{polarity-balanced}: variables appear both positively and negatively, so pure literals rarely arise while polarity scanning adds per-node overhead.
+    \item \textbf{Clause Growth from \texttt{COMPARE}:} As seen in Figure~\ref{fig:clause_growth}, \texttt{5x5/puzzle\_04.json} (5 \texttt{COMPARE} + 14 \texttt{PARITY} + 6 \texttt{EXACTLY} clues) generates 214 auxiliary variables and 4,030 clauses, making per-call clause simplification the dominant runtime cost ($7.27\,\text{s}$).
+\end{enumerate}
+
+\subsubsection{Failure Cases and Edge-Case Handling}
+\begin{itemize}[leftmargin=1.5em, itemsep=2pt]
+    \item \textbf{Solver Timeout (\texttt{Smallest} on \texttt{5x5/puzzle\_03.json}):} Reported explicitly in Table~\ref{tab:heuristic_comp}. Our runner catches \texttt{TimeoutError} cleanly and preserves partial counters (186 SAT calls, 563,772 decisions, 0 completed deduction steps) rather than discarding the failed run.
+    \item \textbf{Ambiguous / Under-Constrained Puzzles (Deadlock):} Verified in \texttt{test\_agent.py}: when revealed clues do not logically force any unresolved cell, \texttt{LogicAgent} halts gracefully with terminal state \texttt{UNKNOWN} rather than guessing.
+    \item \textbf{Contradictory Clues (\texttt{INCONSISTENT}):} Verified in \texttt{test\_agent.py} and \texttt{test\_game\_engine.py}: if contradictory clues are loaded, \texttt{EntailmentChecker} detects that both $KB_t \land \neg C_i$ and $KB_t \land C_i$ are \texttt{UNSAT} and immediately reports \texttt{INCONSISTENT}.
+\end{itemize}
+
+\subsubsection{Current Limitations}
+\begin{itemize}[leftmargin=1.5em, itemsep=2pt]
+    \item \textbf{No CDCL or Two-Watched Literals:} Our DPLL solver copies and simplifies clause lists at each branch and lacks conflict-driven clause learning (CDCL), non-chronological backjumping, and incremental clause reuse across consecutive entailment queries.
+    \item \textbf{Combinatorial Scaling for Larger Grids ($N \ge 6$):} Direct combinatorial encoding of \texttt{EXACTLY}$(k, R)$ scales as $\binom{|R|}{k+1} + \binom{|R|}{|R|-k+1}$, and \texttt{COMPARE} enumerates $O(|R_A| \cdot |R_B|)$ count pairs. For larger regions, sequential counter encodings~\cite{sinz2005} or sorting networks would be required.
+    \item \textbf{Redundant SAT Queries per Step:} Scanning unresolved cells performs up to $2$ SAT calls per candidate; caching the satisfying models returned by \texttt{SAT} calls could immediately rule out forced verdicts for other cells that already took both \texttt{True} and \texttt{False} values across witnessed models.
+\end{itemize}
